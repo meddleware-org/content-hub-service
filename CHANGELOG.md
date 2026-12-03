@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [0.0.9] - 2026-12-03
+
+- `OIDC_POST_LOGOUT_PATH` (a same-site path, `/` by default) says where the provider sends the browser after sign-out. While Cloudflare Access is still in front of the console it is set to Access's own logout address, so signing out of the console ends the Access session too; before, Access signed the person straight back in as the email identity and the console looked as if sign-out had done nothing.
+
 ## [0.0.8] - 2026-11-27
 
 - A 401 from a process that accepts OpenID Connect sessions (`ADMIN_AUTH` `both` or `oidc`) names where a sign-in starts (`"signIn": "/auth/login"`), so the console can send the person there; an Access-only process answers as before. Used by content-hub-ui 0.0.14.

@@ -4,7 +4,7 @@ The backend of the content hub: canonical posts, a public roadmap, and a publish
 platform and tracks every publication, automated or manual. One Rust binary with six subcommands, PostgreSQL for
 state. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-**Status (0.0.8):** the admin API (Cloudflare Access + Keto, CSRF, cursor pagination, audit log, spend ceilings),
+**Status (0.0.9):** the admin API (Cloudflare Access + Keto, CSRF, cursor pagination, audit log, spend ceilings),
 the public API (roadmap for people and for agents, JSON Feed and RSS, OpenAPI, `llms.txt`/`robots.txt`, ETag
 caching), migrations, the seed import, and the text engine (rendering, counting, segmentation, intent links) that
 validates every payload before it is queued, and the publishing worker (Discord, Telegram, Bluesky, Mastodon, the
@@ -49,6 +49,7 @@ snapshot (canonical JSON, a Sui personal-message signature, stored on Walrus). O
 | `OIDC_INTERNAL_BASE` | unset | in-cluster base URL that replaces the issuer's public origin for the console's own calls (token exchange, keys), e.g. `http://keycloak.auth.svc.cluster.local:8080` |
 | `AUTHZ_URL` | — (same) | the policy decision point's store URL, e.g. `http://openfga.auth.svc.cluster.local:8080/stores/<id>`; membership is `console:<OIDC_RESOURCE>` `member` |
 | `AUTHZ_KEY_FILE` | unset | path of the file holding the decision point's pre-shared key (sent as a Bearer token) |
+| `OIDC_POST_LOGOUT_PATH` | `/` | a path on the console's own origin where the provider sends the browser after sign-out; behind Cloudflare Access, Access's logout address (`/cdn-cgi/access/logout?returnTo=…`) so the Access session ends too |
 | `OIDC_RESOURCE` | `content-hub` | the console resource id in the policy model |
 | `SESSION_IDLE_SECS`, `SESSION_ABSOLUTE_SECS` | `3600`, `43200` | session limits (60 to 604800) |
 | `SPEND_CEILING_TOTAL_USD_MICROS` | `0` | the instance ceiling for all external spend per month; runtime caps cannot exceed it |

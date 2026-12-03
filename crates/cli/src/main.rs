@@ -163,6 +163,23 @@ fn admin_auth() -> Result<AdminAuth, CliError> {
     }
 }
 
+/// Where the provider sends the browser after sign-out, as a path on the console's own origin (`OIDC_POST_LOGOUT_PATH`, `/` by default). While Cloudflare Access is still
+/// in front of the console it is Access's own logout address, so signing out of the console ends the Access session too (otherwise Access signs the person straight back in).
+fn post_logout_path() -> Result<String, CliError> {
+    let p = env("OIDC_POST_LOGOUT_PATH").unwrap_or_else(|| "/".into());
+    check_path(&p).then_some(p).ok_or_else(|| {
+        CliError::Setting("OIDC_POST_LOGOUT_PATH must be a path on this site (starting with a single /)".into())
+    })
+}
+
+/// A same-site path: one leading `/`, no second `/` straight after it, no whitespace or control characters, at most 512 characters.
+fn check_path(p: &str) -> bool {
+    p.starts_with('/')
+        && !p.starts_with("//")
+        && p.len() <= 512
+        && !p.chars().any(|c| c.is_whitespace() || c.is_control() || c == '\\')
+}
+
 /// The OpenID Connect sign-in's settings. The client secret is read from the file the Secret is mounted as, never from a variable.
 fn oidc_config(admin_origin: &str, dev: bool) -> Result<OidcConfig, CliError> {
     // The provider's issuer URL, exactly as its discovery document names itself.
@@ -211,7 +228,7 @@ fn oidc_config(admin_origin: &str, dev: bool) -> Result<OidcConfig, CliError> {
         client_id: required("OIDC_CLIENT_ID")?,
         client_secret,
         redirect_uri,
-        post_logout_uri: format!("{admin_origin}/"),
+        post_logout_uri: format!("{admin_origin}{}", post_logout_path()?),
         internal_base: env("OIDC_INTERNAL_BASE").filter(|v| !v.trim().is_empty()),
         authz_base: required("AUTHZ_URL")?,
         authz_key,
@@ -739,6 +756,26 @@ mod tests {
         assert!(snapshot_key(&path).is_err());
         assert_eq!(std::fs::read_to_string(&path).expect("read"), before);
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// The post-logout path stays on this site: one leading slash, nothing that could name another site or smuggle a control character.
+    #[test]
+    fn the_post_logout_path_must_stay_on_this_site() {
+        for ok in ["/", "/admin/", "/cdn-cgi/access/logout?returnTo=https%3A%2F%2Fhub.example.org%2F"] {
+            assert!(check_path(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "admin",
+            "//evil.example/",
+            "https://evil.example/",
+            "/a b",
+            "/a\nb",
+            "/a\\b",
+            &format!("/{}", "x".repeat(600)),
+        ] {
+            assert!(!check_path(bad), "{bad:?}");
+        }
     }
 
     /// A rejected URL setting names its key and never repeats the value, which may carry a credential.
