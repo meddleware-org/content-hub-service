@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-## [0.0.9] - 2026-12-03
+## [0.0.10] - 2026-12-03
+
+- `Cargo.lock`: `pin-project-lite` 0.2.17 was yanked and failed the cargo-deny gate; updated to 0.2.19. (`v0.0.9` was tagged first and stopped at that gate; nothing was published under it: its changes are released here.)
+
+## [0.0.9] - 2026-12-03 (not published)
 
 - `OIDC_POST_LOGOUT_PATH` (a same-site path, `/` by default) says where the provider sends the browser after sign-out. While Cloudflare Access is still in front of the console it is set to Access's own logout address, so signing out of the console ends the Access session too; before, Access signed the person straight back in as the email identity and the console looked as if sign-out had done nothing.
 
