@@ -166,6 +166,7 @@ fn admin_auth() -> Result<AdminAuth, CliError> {
 /// Where the provider sends the browser after sign-out, as a path on the console's own origin (`OIDC_POST_LOGOUT_PATH`, `/` by default). While Cloudflare Access is still
 /// in front of the console it is Access's own logout address, so signing out of the console ends the Access session too (otherwise Access signs the person straight back in).
 fn post_logout_path() -> Result<String, CliError> {
+    // Unset means the console's start page.
     let p = env("OIDC_POST_LOGOUT_PATH").unwrap_or_else(|| "/".into());
     check_path(&p).then_some(p).ok_or_else(|| {
         CliError::Setting("OIDC_POST_LOGOUT_PATH must be a path on this site (starting with a single /)".into())
@@ -174,6 +175,7 @@ fn post_logout_path() -> Result<String, CliError> {
 
 /// A same-site path: one leading `/`, no second `/` straight after it, no whitespace or control characters, at most 512 characters.
 fn check_path(p: &str) -> bool {
+    // `//host` would be read as another site, and a backslash as a slash by some browsers; control characters and spaces never belong in an address.
     p.starts_with('/')
         && !p.starts_with("//")
         && p.len() <= 512
