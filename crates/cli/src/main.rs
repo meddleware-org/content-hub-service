@@ -168,6 +168,7 @@ fn admin_auth() -> Result<AdminAuth, CliError> {
 fn post_logout_path() -> Result<String, CliError> {
     // Unset means the console's start page.
     let p = env("OIDC_POST_LOGOUT_PATH").unwrap_or_else(|| "/".into());
+    // A value that is not a same-site path stops the start-up, naming the setting and never repeating the value.
     check_path(&p).then_some(p).ok_or_else(|| {
         CliError::Setting("OIDC_POST_LOGOUT_PATH must be a path on this site (starting with a single /)".into())
     })
@@ -230,6 +231,7 @@ fn oidc_config(admin_origin: &str, dev: bool) -> Result<OidcConfig, CliError> {
         client_id: required("OIDC_CLIENT_ID")?,
         client_secret,
         redirect_uri,
+        // The configured path on the console's own origin (never another site: `check_path` refused anything else).
         post_logout_uri: format!("{admin_origin}{}", post_logout_path()?),
         internal_base: env("OIDC_INTERNAL_BASE").filter(|v| !v.trim().is_empty()),
         authz_base: required("AUTHZ_URL")?,
