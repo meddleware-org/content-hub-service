@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@meddleware/content-hub-client": "0.0.1",
+    "@meddleware/content-hub-client": "0.0.2",
     "@mysten/sui": "3.0.1",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }
