@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [0.0.11] - 2026-12-06
+
+- The runtime base is the distroless `cc-debian13:nonroot` rebuild `sha256:46bae195…` (Debian 13.8, OpenSSL 3.5.10): it fixes CVE-2026-107494 and CVE-2026-124709 in `libssl3t64`, which the image scan refused in the old base (workspace FU-0227).
+- Dependency updates (Rust crates, the Rust build image, the contract tests' npm packages). No behaviour change.
+
 ## [0.0.10] - 2026-12-03
 
 - `Cargo.lock`: `pin-project-lite` 0.2.17 was yanked and failed the cargo-deny gate; updated to 0.2.19. (`v0.0.9` was tagged first and stopped at that gate; nothing was published under it: its changes are released here.)
