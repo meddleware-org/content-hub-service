@@ -4,13 +4,24 @@ The backend of the content hub: canonical posts, a public roadmap, and a publish
 platform and tracks every publication, automated or manual. One Rust binary with six subcommands, PostgreSQL for
 state. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-**Status (0.0.9):** the admin API (Cloudflare Access + Keto, CSRF, cursor pagination, audit log, spend ceilings),
-the public API (roadmap for people and for agents, JSON Feed and RSS, OpenAPI, `llms.txt`/`robots.txt`, ETag
+**Status:** the admin API (Cloudflare Access + Keto, CSRF, cursor pagination, audit log, spend ceilings),
+the public API (roadmap for people and for agents, JSON Feed, RSS and Atom, OpenAPI, `llms.txt`/`robots.txt`, ETag
 caching), migrations, the seed import, and the text engine (rendering, counting, segmentation, intent links) that
 validates every payload before it is queued, and the publishing worker (Discord, Telegram, Bluesky, Mastodon, the
 owned feed; X built but disabled) with at-most-once sends, dry runs by default and spend caps, and the signed roadmap
 snapshot (canonical JSON, a Sui personal-message signature, stored on Walrus). Operators:
 [docs/PUBLISHING.md](docs/PUBLISHING.md), [docs/SNAPSHOT.md](docs/SNAPSHOT.md), [docs/PERSONAL_DATA.md](docs/PERSONAL_DATA.md).
+
+## The roadmap snapshot signer
+
+The signed roadmap snapshot (`docs/SNAPSHOT.md`) is checked against the signer's **public** address. A visitor should compare the address shown on the roadmap
+page with this one and with the one in the Meddleware guides (docs site, "Status and roadmap"); an address shown only on the page cannot vouch for itself.
+
+| Network | Signer (`content-hub-snapshot`) | Since |
+| --- | --- | --- |
+| Sui testnet | `0xbc02c5722a12687bee72c284f4683ff50c063a29e1b44884316a02cc2fd6ecbb` | 2026-10-30 |
+
+A replacement is published here, in the guides and in the operator's rotation record before the first snapshot signed with it.
 
 ## Subcommands
 
@@ -21,6 +32,7 @@ snapshot (canonical JSON, a Sui personal-message signature, stored on Walrus). O
 | `content-hub worker` | Deployment | writer | implemented: dry runs unless `PUBLISHING_LIVE=1` and the target is live |
 | `content-hub migrate` | Job before each rollout | owner | implemented |
 | `content-hub seed [--path <file>] [--check]` | Job | writer | implemented: the generic definitions, plus the instance seed (YAML, or JSON for `.json`) when given; `--check` validates without writing |
+| `content-hub export [--out <file>]` | Job, on request | writer (reads only) | implemented: the hub's content as JSON Lines, one document per row, parent tables first ([docs/PERSONAL_DATA.md](docs/PERSONAL_DATA.md) "Taking the content out") |
 | `content-hub export-snapshot` | CronJob | writer | implemented: signs and stores a snapshot ([docs/SNAPSHOT.md](docs/SNAPSHOT.md)) |
 | `content-hub snapshot-key --out <path>` / `snapshot-address` | on the node, once | — | generates the signer's seed privately and prints only the address / prints the address of `SNAPSHOT_SIGNER_SEED` |
 

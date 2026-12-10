@@ -107,6 +107,8 @@ fn shape(r: &Route) -> (Option<&'static str>, Out) {
         // The feeds are not described field by field: they follow JSON Feed and RSS.
         (Get, "/public/v1/feed.json") => (None, Out::Text("application/feed+json")),
         (Get, "/public/v1/feed.xml") => (None, Out::Text("application/rss+xml")),
+        // The Atom 1.0 rendering of the same feed (RFC 4287), served with its registered media type.
+        (Get, "/public/v1/feed.atom") => (None, Out::Text("application/atom+xml")),
         (Get, "/public/v1/openapi.json") | (Get, "/api/v1/openapi.json") => (None, Out::Text("application/json")),
         // The two machine files are plain text.
         (Get, "/llms.txt") | (Get, "/robots.txt") => (None, Out::Text("text/plain")),

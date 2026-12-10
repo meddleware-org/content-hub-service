@@ -8,7 +8,7 @@ members = ["crates/core", "crates/store", "crates/publish", "crates/api", "crate
 
 # Fields every crate inherits, so a release changes one version in one place.
 [workspace.package]
-version = "0.0.11"
+version = "0.0.12"
 edition = "2024"
 # The dependency graph's floor (sqlx 0.9 needs 1.94; checked in CI by the `msrv` job).
 rust-version = "1.94"
@@ -28,7 +28,7 @@ content-hub-worker = { path = "crates/worker" }
 
 # The platform's identity contract in Rust (ID and logout tokens, discovery, PKCE, AuthZEN), shared with link-in-bio-service. A git tag, not crates.io (the crate is not
 # published), so the exact commit is fixed by Cargo.lock and deny.toml names this one repository as an allowed git source.
-meddleware-identity = { git = "https://github.com/meddleware-org/identity-contract", tag = "v0.0.6" }
+meddleware-identity = { git = "https://github.com/meddleware-org/identity-contract", tag = "v0.0.7" }
 
 # PostgreSQL: SQLx with compile-time-checked queries (offline metadata in .sqlx/), rustls on the ring provider,
 # `verify-full` only. No MySQL/SQLite drivers and no `any` driver.
@@ -46,8 +46,8 @@ axum = { version = "=0.8.9", default-features = false, features = ["http1", "jso
 tower = { version = "=0.5.3", default-features = false, features = ["util", "limit", "timeout"] }
 tokio = { version = "=1.54.1", default-features = false }
 clap = { version = "=4.6.10", default-features = false, features = ["std", "derive", "env", "help", "usage", "error-context"] }
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
 thiserror = "=2.0.21"
 tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "json", "env-filter", "ansi"] }

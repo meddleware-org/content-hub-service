@@ -14,6 +14,8 @@ pub mod audit;
 pub mod budgets;
 /// The worker's claim and finish queries.
 pub mod delivery;
+/// A read-only export of the hub's content, one JSON document per row.
+pub mod export;
 /// Platform instances and their attempts.
 pub mod instances;
 /// Roadmap items.

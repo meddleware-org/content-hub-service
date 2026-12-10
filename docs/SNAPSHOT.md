@@ -44,8 +44,8 @@ The committed fixture `tests/contract/snapshot-fixture.json` is signed by a **te
    if (publicKey.toSuiAddress() !== signerAddress) throw new Error('not signed by the published signer')
    ```
 
-5. Compare `signerAddress` with the address the operator has published (their site, `docs`, or the ADR changelog). The
-   address is the identity; the hub's own answer for it proves nothing.
+5. Compare `signerAddress` with the address the operator has published in more than one place: this repository's README ("The roadmap snapshot signer"),
+   the Meddleware guides (docs site, "Status and roadmap") and the operator's rotation record. The address is the identity; the hub's own answer for it proves nothing.
 
 ## Running it
 

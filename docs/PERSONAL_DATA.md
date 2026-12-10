@@ -52,6 +52,16 @@ the restore runbook). Content the person wrote (posts) stays; it is the organisa
 `SELECT subject, display_name, first_seen_at, last_seen_at FROM hub.users WHERE subject = '<subject>';` plus the person's rows in
 `hub.audit_log` (`actor_subject = '<subject>'`) and the attribution columns above give the complete set.
 
+## Taking the content out
+
+`content-hub export [--out <file>]` writes everything the operator wrote or the platform recorded as **JSON Lines** (UTF-8, one JSON document per line): a first line
+`{"v":1,"format":"content-hub.export","entities":[...]}` naming the tables in order, then one line per row, `{"v":1,"entity":"<table>","row":{...}}`, parents before children
+(phases before items, platform definitions and targets before tasks and posts). The row is the database's own JSON (`row_to_json`): timestamps are RFC 3339 with an offset, identifiers
+are the database's, nothing is renamed. It is read-only and needs the writer role's database settings; `--out` creates a new file and never overwrites. Sign-in state
+(`login_attempts`, `admin_sessions`) and the staff list (`users`) are not in the stream: they are not content, and the staff list is the personal data this page is about
+(its access request is above). An import is not built: the seed file (`content-hub seed`, a published JSON Schema) still restores phases, items and tasks, and the stream is
+complete enough for a successor operator to write one (FU-0205).
+
 ## Checks
 
 - `scripts/smoke.sh` (step 9) inserts two people with posts and audit rows, erases one, and asserts that nothing of that subject

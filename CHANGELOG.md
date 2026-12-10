@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## [0.0.12] - 2026-12-10
+
+- `Cargo.lock`: `serde_json` 1.0.157 (RUSTSEC-2026-0649, 0650 and 0659: untrusted JSON could overflow the stack, and a `RawValue` skipped validation) and `serde` 1.0.230 (1.0.229 was yanked).
+- A `{target_base}` with a user name or password in it is refused when a manual-assist link is built (`IntentError::BaseHasCredentials`); the message does not repeat the value. The client library does the same.
+
+- `GET /public/v1/feed.atom`: the owned feed as Atom 1.0 (RFC 4287): the feed's own address as its id, `updated` from the newest entry (the epoch for an empty feed), one author, RFC 3339 times, the same `urn:uuid` ids as the other feeds; escaping and forbidden-character tests. A feed validator in CI and WebSub are still open (FU-0188).
+
+- `content-hub export [--out <file>]`: the hub's content as JSON Lines (one document per row, 17 tables, parents first; sign-in state and the staff list are not included), read-only; documented in `docs/PERSONAL_DATA.md` (FU-0205, audit F22). An import is not built.
+
+- README: the roadmap snapshot signer's public address (testnet), and `docs/SNAPSHOT.md` step 5 names the places to compare it with (FU-0074).
+
 ## [0.0.11] - 2026-12-06
 
 - The runtime base is the distroless `cc-debian13:nonroot` rebuild `sha256:46bae195…` (Debian 13.8, OpenSSL 3.5.10): it fixes CVE-2026-107494 and CVE-2026-124709 in `libssl3t64`, which the image scan refused in the old base (workspace FU-0227).

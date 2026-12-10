@@ -72,6 +72,7 @@ pub const PUBLIC_ROUTES: &[Route] = &[
     r(Get, "/public/v1/snapshot", "the latest signed roadmap snapshot: hash, signature, signer, Walrus blob"),
     r(Get, "/public/v1/feed.json", "JSON Feed 1.1 of the owned feed"),
     r(Get, "/public/v1/feed.xml", "RSS 2.0 of the owned feed"),
+    r(Get, "/public/v1/feed.atom", "Atom 1.0 (RFC 4287) of the owned feed"),
     r(Get, "/public/v1/openapi.json", "OpenAPI description of the public routes"),
     r(Get, "/llms.txt", "description of the machine host for agents"),
     r(Get, "/robots.txt", "crawler policy of the machine host"),

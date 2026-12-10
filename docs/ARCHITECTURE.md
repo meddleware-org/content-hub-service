@@ -96,7 +96,7 @@ own table and 404s the other's, and the contract job proves the published client
 | `GET /healthz`, `GET /readyz` | ✓ | ✓ | nowhere (probes are cluster-internal) |
 | `GET /public/v1/roadmap` | ✓ | 404 | `roadmap.` |
 | `GET /public/v1/roadmap-bot` | ✓ | 404 | `feeds.` |
-| `GET /public/v1/feed.json`, `/public/v1/feed.xml` | ✓ | 404 | `feeds.` |
+| `GET /public/v1/feed.json`, `/public/v1/feed.xml`, `/public/v1/feed.atom` | ✓ | 404 | `feeds.` |
 | `GET /public/v1/snapshot` | ✓ | 404 | `roadmap.` (the verifiable record on the site) and `feeds.` |
 | `GET /public/v1/openapi.json` | ✓ | 404 | `feeds.` |
 | `GET /llms.txt`, `GET /robots.txt` | ✓ | 404 | `feeds.` (each frontend ships its own for its host) |
@@ -154,7 +154,7 @@ process is the **confidential client** (a backend for the browser console), so t
   `ETag` and `Cache-Control` on every response; no internal field can appear because the process cannot read one.
   - `/roadmap` — phases and items with `visible_human`;
   - `/roadmap-bot` — the same shape for `visible_bot`, versioned and documented for automated clients;
-  - `/feed.json` (JSON Feed 1.1) and `/feed.xml` (RSS 2.0) — posts published to an owned-feed target.
+  - `/feed.json` (JSON Feed 1.1), `/feed.xml` (RSS 2.0) and `/feed.atom` (Atom 1.0) — posts published to an owned-feed target.
 - **Probes:** `/healthz` (no database call) and `/readyz` (database reachable and migrated to this build's schema).
 
 ## 6. Data model

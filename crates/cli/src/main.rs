@@ -66,6 +66,12 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Write the hub's content as JSON Lines (one document per row, tables in parent-first order) to a file or standard output, then exit. Read-only.
+    Export {
+        /// Where to write the stream (a new file); standard output when omitted.
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
+    },
     /// Build, sign and store the public roadmap snapshot (ADR-0007), then exit.
     ExportSnapshot,
     /// Generate the snapshot signer's key: writes the seed to a new 0600 file and prints only the address.
@@ -431,6 +437,7 @@ async fn run(cli: Cli) -> Result<(), CliError> {
         // The remaining subcommands have their own functions below.
         Command::Worker => worker().await,
         Command::Seed { path, check } => seed(path.as_deref(), check).await,
+        Command::Export { out } => export(out.as_deref()).await,
         Command::ExportSnapshot => export_snapshot().await,
         Command::SnapshotKey { out } => snapshot_key(&out),
         Command::SnapshotAddress => snapshot_address(),
@@ -699,6 +706,42 @@ async fn seed(path: Option<&std::path::Path>, check: bool) -> Result<(), CliErro
     Ok(())
 }
 
+/// One line of the export: the format version, the table (the entity) and the row as the database wrote it. The row is already JSON text, so it is embedded as it is.
+fn export_line(entity: &str, row: &str) -> String {
+    // Built by hand so the row (already JSON) is not parsed and re-serialised: the output is exactly what the database produced.
+    format!(r#"{{"v":1,"entity":"{entity}","row":{row}}}"#)
+}
+
+/// `content-hub export`: stream every content table as JSON Lines (FU-0205). The first line names the format and lists the entities in order; every other line is one row.
+/// Nothing is written to the database, and sign-in state and the staff list are never read (see `content_hub_store::repo::export`).
+async fn export(out: Option<&std::path::Path>) -> Result<(), CliError> {
+    use std::io::Write;
+    // One connection is enough: the export reads one table at a time.
+    let settings = DatabaseSettings::from_env(env)?;
+    let pool = settings.lazy_pool(1, Access::ReadWrite)?;
+    let mut conn = pool.acquire().await.map_err(content_hub_store::StoreError::from)?;
+    // A file is created new (never overwritten), standard output is used when no path is given.
+    let mut sink: Box<dyn Write> = match out {
+        Some(p) => Box::new(std::io::BufWriter::new(std::fs::OpenOptions::new().write(true).create_new(true).open(p)?)),
+        None => Box::new(std::io::BufWriter::new(std::io::stdout().lock())),
+    };
+    // The first line names the format so a reader can refuse a file that is not an export, and lists the order the tables follow.
+    let header = serde_json::json!({ "v": 1, "format": "content-hub.export", "entities": content_hub_store::repo::export::ENTITIES });
+    writeln!(sink, "{header}")?;
+    // Parents come before their children, so an import can insert in the order it reads.
+    let mut total = 0usize;
+    for entity in content_hub_store::repo::export::ENTITIES {
+        for row in content_hub_store::repo::export::rows(&mut conn, entity).await? {
+            writeln!(sink, "{}", export_line(entity, &row))?;
+            total += 1;
+        }
+    }
+    // Flush before reporting, so an error from a full disk is returned rather than lost in the buffer drop.
+    sink.flush()?;
+    tracing::info!(rows = total, "export written");
+    Ok(())
+}
+
 /// The entry point: parse the arguments, set up logging and the TLS provider, run the chosen subcommand to completion
 /// on a multi-threaded runtime, and turn the result into the process's exit code.
 fn main() -> ExitCode {
@@ -744,6 +787,17 @@ mod tests {
         let mut b = [0u8; 6];
         getrandom::fill(&mut b).expect("random");
         std::env::temp_dir().join(format!("ch-{name}-{}", b.iter().map(|x| format!("{x:02x}")).collect::<String>()))
+    }
+
+    /// An export line carries the format version, the entity and the row as JSON, and is itself valid JSON.
+    #[test]
+    fn an_export_line_wraps_the_row_as_json() {
+        // A row with an escaped quote, to show it is embedded as it is.
+        let line = export_line("posts", r#"{"id":1,"title":"Hello \"you\""}"#);
+        assert_eq!(line, r#"{"v":1,"entity":"posts","row":{"id":1,"title":"Hello \"you\""}}"#);
+        let v: serde_json::Value = serde_json::from_str(&line).expect("valid JSON");
+        assert_eq!(v["entity"], "posts");
+        assert_eq!(v["row"]["id"], 1);
     }
 
     /// The signer key is written private once and matches its address.

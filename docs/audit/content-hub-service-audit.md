@@ -305,7 +305,7 @@ are scrubbed too; `excerpts_never_carry_the_secret`, `telegram_outcomes_and_scru
 check in every publisher test. Credential names must start with `PLATFORM_` (I10).
 
 ### F15 — Facts only a live send can confirm
-**Severity:** Info   **Disposition:** DEFERRED (to the first live send per platform)
+**Severity:** Info   **Disposition:** DEFERRED (FU-0262; to the first live send per platform)
 **Where:** docs/PUBLISHING.md §3
 **Issue:** The publishers follow the documented request and reply shapes (each fixture names its source), but some facts
 are undocumented or account-specific: Discord's character unit, Bluesky's acceptance of a TID record key from the first
@@ -418,11 +418,11 @@ The snapshot's canonical form (sorted keys, no whitespace, integers only; `docs/
 **Remediation / evidence:** `CONTRIBUTING.md` is written; `missing_docs` and `clippy::missing_docs_in_private_items` are denied in the workspace lints and clippy passes with `-D warnings`; every item, field and variant is documented and every file carries a header and line-level comments (`node scripts/check-docs.mjs --report content-hub-service` in the workspace: all measured files meet the standard). Applied migrations are excluded because their checksums include comments.
 
 ### F22 — No documented full export of the hub's content
-**Severity:** Info   **Disposition:** DEFERRED (FU-0205)
+**Severity:** Info   **Disposition:** MITIGATED 2026-12-10 (export built; the import is still FU-0205)
 **Where:** the admin API and `schema/` (the seed schema).
 **Issue:** an operator can read every entity through the admin API and the database is open PostgreSQL, but there is no one documented way to take posts, targets, instances and attempts out in an open format, and the seed round-trips phases, items and tasks only.
 **Impact:** none today (single operator, working backups); it would matter to a successor operator or a second instance.
-**Remediation / evidence:** FU-0205 designs the export with the Link in Bio export (IOP B.IOP-1) so the two agree.
+**Remediation / evidence:** Done 2026-12-10 (unreleased): `content-hub export` streams every content table as JSON Lines (`crates/cli/src/main.rs::export`, `crates/store/src/repo/export.rs`; the store test `the_export_reads_each_content_table_and_nothing_else` checks one document per row for all 17 tables and that sign-in state and staff are unreachable; workspace tests, clippy and fmt pass against a throwaway PostgreSQL), documented in `docs/PERSONAL_DATA.md` "Taking the content out" and aligned with the Link in Bio export (JSON, RFC 3339 times, a `v` member). Still open under FU-0205: an import (the seed round-trips phases, items and tasks only).
 
 ---
 

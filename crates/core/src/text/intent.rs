@@ -26,6 +26,9 @@ pub enum IntentError {
     /// The `target_base` value is not an https URL without spaces.
     #[error("target_base must be an https URL without spaces")]
     BadBase,
+    /// The `target_base` value has a user name or password in its authority.
+    #[error("target_base must not contain a user name or password")]
+    BaseHasCredentials,
     /// The filled template is not an https URL.
     #[error("the result is not an https URL")]
     NotHttps,
@@ -46,6 +49,11 @@ pub fn fill(template: &str, values: &BTreeMap<&str, &str>) -> Result<String, Int
         if name == "target_base" {
             if !v.starts_with("https://") || v.contains(char::is_whitespace) {
                 return Err(IntentError::BadBase);
+            }
+            // A user name or password in the base would put a credential into every link built from it (the client's `fillIntent` refuses it too).
+            // The message names the rule, never the value.
+            if v["https://".len()..].split(['/', '?', '#']).next().is_some_and(|authority| authority.contains('@')) {
+                return Err(IntentError::BaseHasCredentials);
             }
             out.push_str(v.trim_end_matches('/'));
         } else {
@@ -84,5 +92,15 @@ mod tests {
         let bad = BTreeMap::from([("target_base", "javascript:alert(1)")]);
         assert_eq!(fill("{target_base}/x", &bad), Err(IntentError::BadBase));
         assert_eq!(fill("{text", &BTreeMap::new()), Err(IntentError::Malformed));
+        // A base with a user name and password is refused, and the error text does not repeat any part of it.
+        let creds = BTreeMap::from([("target_base", "https://alice:hunter2@forum.example.org/t0ken?key=KEY456")]);
+        let err = fill("{target_base}/x", &creds).expect_err("refused");
+        assert_eq!(err, IntentError::BaseHasCredentials);
+        for part in ["alice", "hunter2", "t0ken", "KEY456", "forum.example.org"] {
+            assert!(!err.to_string().contains(part), "{part}");
+        }
+        // An `@` after the host is part of the path, not a user name.
+        let at = BTreeMap::from([("target_base", "https://forum.example.org/a@b")]);
+        assert_eq!(fill("{target_base}/x", &at).expect("ok"), "https://forum.example.org/a@b/x");
     }
 }

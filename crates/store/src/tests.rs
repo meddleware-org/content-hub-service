@@ -67,6 +67,36 @@ async fn seed_minimal(c: &mut PgConnection) {
         .await;
 }
 
+// ── export ───────────────────────────────────────────────────────────────────────────────────────────
+
+/// The export reads every content table as one JSON document per row, matches the table's row count, leaves out sign-in state and staff, and refuses a name it does not know.
+#[tokio::test]
+async fn the_export_reads_each_content_table_and_nothing_else() {
+    let db = require_db!();
+    let mut w = db.conn(&db.writer).await;
+    seed_minimal(&mut w).await;
+    // Sign-in state and a staff row exist, and must not be reachable through the export.
+    ok(&mut w, "INSERT INTO hub.users (subject, display_name) VALUES ('sub-1', 'Someone')").await;
+    for entity in crate::repo::export::ENTITIES {
+        let docs = crate::repo::export::rows(&mut w, entity).await.unwrap_or_else(|e| panic!("{entity}: {e}"));
+        let count: i64 = sqlx::query_scalar(AssertSqlSafe(format!("SELECT count(*) FROM hub.{entity}")))
+            .fetch_one(&mut w)
+            .await
+            .unwrap();
+        assert_eq!(docs.len() as i64, count, "{entity}: one document per row");
+        for d in &docs {
+            let v: serde_json::Value = serde_json::from_str(d).unwrap_or_else(|e| panic!("{entity}: {e}: {d}"));
+            assert!(v.is_object(), "{entity}: a JSON object");
+        }
+    }
+    let posts = crate::repo::export::rows(&mut w, "posts").await.unwrap();
+    assert!(posts[0].contains("\"title\":\"Hello\""), "{}", posts[0]);
+    for hidden in ["users", "admin_sessions", "login_attempts", "pg_catalog.pg_user"] {
+        assert!(crate::repo::export::rows(&mut w, hidden).await.is_err(), "{hidden} is not exportable");
+    }
+    assert!(!crate::repo::export::ENTITIES.contains(&"users"));
+}
+
 // ── migrations ───────────────────────────────────────────────────────────────────────────────────────
 
 /// Migrations apply once and report the version.

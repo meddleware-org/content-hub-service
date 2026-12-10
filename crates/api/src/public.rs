@@ -243,6 +243,45 @@ pub fn rss(cfg: &PublicConfig, entries: &[FeedEntry]) -> String {
     out
 }
 
+/// Atom 1.0 (RFC 4287) of the same entries: the feed's own address is its id, the newest `updated` is the feed's, and one author (the feed's title) covers every entry.
+pub fn atom(cfg: &PublicConfig, entries: &[FeedEntry]) -> String {
+    // The feed's own address: it is the feed's id and its self link, so a reader can tell a moved copy from the original.
+    let own = format!("{}/public/v1/feed.atom", cfg.feeds_base_url.trim_end_matches('/'));
+    // The feed's `updated` is the newest entry's; an empty feed has none to report, so it says the epoch (the element is required).
+    let updated = entries
+        .iter()
+        .map(|e| e.updated_at)
+        .max()
+        .map_or_else(|| "1970-01-01T00:00:00Z".to_string(), |t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+    // The prolog and the root element, with the Atom namespace.
+    let mut out =
+        String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">");
+    // The feed-level elements: title, id, updated, the self and alternate links, and the one author.
+    out.push_str(&format!(
+        "<title>{}</title><id>{}</id><updated>{}</updated><link rel=\"self\" type=\"application/atom+xml\" href=\"{}\"/><link rel=\"alternate\" href=\"{}\"/><author><name>{}</name></author>",
+        xml(&cfg.feed_title),
+        xml(&own),
+        updated,
+        xml(&own),
+        xml(&cfg.home_page_url),
+        xml(&cfg.feed_title)
+    ));
+    // One entry per post, identified by the same `urn:uuid` the JSON and RSS feeds use, with RFC 3339 times; text is escaped by `xml`.
+    for e in entries {
+        out.push_str(&format!(
+            "<entry><title>{}</title><id>urn:uuid:{}</id><updated>{}</updated><published>{}</published><content type=\"text\">{}</content></entry>",
+            xml(&e.title),
+            e.id,
+            e.updated_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            e.published_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            xml(&e.body_markdown)
+        ));
+    }
+    // Close the root element; the trailing newline keeps the file well formed for line-based tools.
+    out.push_str("</feed>\n");
+    out
+}
+
 /// `GET /public/v1/feed.json`: the owned feed as JSON Feed 1.1.
 async fn feed_json(State(s): State<PublicState>, headers: HeaderMap) -> Response {
     let run = async {
@@ -264,6 +303,22 @@ async fn feed_xml(State(s): State<PublicState>, headers: HeaderMap) -> Response 
             "application/rss+xml; charset=utf-8",
             SHORT,
             rss(&s.config, &entries).into_bytes(),
+        ))
+    };
+    run.await.unwrap_or_else(IntoResponse::into_response)
+}
+
+/// `GET /public/v1/feed.atom`: the owned feed as Atom 1.0.
+async fn feed_atom(State(s): State<PublicState>, headers: HeaderMap) -> Response {
+    // Same shape as the other two feeds: read the newest entries, render, and answer with the short public cache.
+    let run = async {
+        let mut c = s.db.acquire().await?;
+        let entries = repo::feed(&mut c, FEED_LIMIT).await?;
+        Ok::<_, ApiError>(cached(
+            &headers,
+            "application/atom+xml; charset=utf-8",
+            SHORT,
+            atom(&s.config, &entries).into_bytes(),
         ))
     };
     run.await.unwrap_or_else(IntoResponse::into_response)
@@ -303,6 +358,7 @@ pub fn router(state: PublicState) -> Router {
         .route("/public/v1/snapshot", get(snapshot))
         .route("/public/v1/feed.json", get(feed_json))
         .route("/public/v1/feed.xml", get(feed_xml))
+        .route("/public/v1/feed.atom", get(feed_atom))
         .route("/public/v1/openapi.json", get(public_openapi))
         .route("/llms.txt", get(llms))
         .route("/robots.txt", get(robots))
@@ -340,6 +396,32 @@ mod tests {
         // The control character is gone and the rest is kept.
         assert!(r.contains("<description>xy</description>"));
         assert!(r.contains("urn:uuid:00000000-0000-0000-0000-000000000000"));
+    }
+
+    /// Atom has the elements RFC 4287 requires, escapes text, drops forbidden characters, and an empty feed still has its required `updated`.
+    #[test]
+    fn atom_has_the_required_elements_and_escapes() {
+        // Render one entry with the default configuration.
+        let a = atom(&PublicConfig::default(), &[entry()]);
+        assert!(
+            a.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">")
+        );
+        // The feed's required children: title, id, updated, an author, a self link.
+        for needle in ["<title>", "<id>", "<updated>", "<author><name>", "rel=\"self\""] {
+            assert!(a.contains(needle), "{needle}");
+        }
+        // The entry's required children, with times in RFC 3339 and the id as the same urn the other feeds use.
+        assert!(a.contains(
+            "<entry><title>A &amp; B &lt;c&gt;</title><id>urn:uuid:00000000-0000-0000-0000-000000000000</id>"
+        ));
+        assert!(a.contains("<updated>2027-01-15T08:01:40Z</updated><published>2027-01-15T08:00:00Z</published>"));
+        // The control character is dropped, the text is kept.
+        // (The entry's body is plain text, so the content type is "text" and nothing is interpreted as markup.)
+        assert!(a.contains("<content type=\"text\">xy</content>"));
+        assert!(a.ends_with("</feed>\n"));
+        // No entries: the feed is still valid (an `updated` is required).
+        // The epoch is a fixed, valid RFC 3339 time, so the output does not change from one request to the next.
+        assert!(atom(&PublicConfig::default(), &[]).contains("<updated>1970-01-01T00:00:00Z</updated>"));
     }
 
     /// Json feed is version 1 1.
