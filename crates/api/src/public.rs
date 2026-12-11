@@ -213,6 +213,7 @@ fn xml(s: &str) -> String {
             // Control characters that XML forbids would make the feed invalid, so they are dropped.
             c if (c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r') => {}
             // The two non-characters at the end of the basic plane are not allowed in XML 1.0 either (the production `Char`).
+            // A feed reader refuses the whole document at the first one, so one odd post would take the feed down.
             '\u{FFFE}' | '\u{FFFF}' => {}
             c => o.push(c),
         }
@@ -435,24 +436,29 @@ mod tests {
     fn atom_parses_as_xml_and_meets_rfc_4287() {
         use content_hub_core::ts;
         // An entry whose text tries to break out of its element and carries characters XML 1.0 forbids or treats specially.
+        // Start from the ordinary test entry and make its text hostile.
         let mut hostile = entry();
         hostile.title = "T <b>&amp;</b> ]]> \"q\" 'a' \u{1}\u{8} é 世界 \u{1F600}".into();
         hostile.body_markdown = "<![CDATA[x]]> & <script>alert(1)</script> \u{0}\u{B}\u{FFFE} ok".into();
+        // A second entry with a later `updated`, so the feed's own `updated` has to be the maximum and not the first.
         let later = FeedEntry {
             id: uuid::Uuid::from_u128(1),
             updated_at: OffsetDateTime::from_unix_timestamp(1_800_000_500).expect("time"),
             ..entry()
         };
+        // Three feeds: one plain entry, two entries one of which is hostile, and an empty feed (which still needs its required elements).
         for entries in [vec![entry()], vec![hostile, later], vec![]] {
             let xml = atom(&PublicConfig::default(), &entries);
             // The RSS rendering of the same entries is well-formed XML too (both share the escaping).
             roxmltree::Document::parse(&rss(&PublicConfig::default(), &entries))
                 .expect("the RSS feed is well-formed XML");
             let doc = roxmltree::Document::parse(&xml).expect("the feed is well-formed XML");
+            // The Atom namespace every element must be in (a missing namespace would make a reader see no feed at all).
             let ns = "http://www.w3.org/2005/Atom";
             let root = doc.root_element();
             assert_eq!((root.tag_name().name(), root.tag_name().namespace()), ("feed", Some(ns)));
             // RFC 4287 4.1.1: a feed has an id, a title and an updated, each once, and an author when its entries have none.
+            // How many Atom-namespaced children of `n` have this name (RFC 4287 says a feed has each of these exactly once).
             let child = |n: &roxmltree::Node, name: &str| {
                 n.children()
                     .filter(|c| c.is_element() && c.tag_name().name() == name && c.tag_name().namespace() == Some(ns))
@@ -461,6 +467,7 @@ mod tests {
             for name in ["id", "title", "updated", "author"] {
                 assert_eq!(child(&root, name), 1, "feed {name}");
             }
+            // The text of the first child with this name.
             let text = |n: &roxmltree::Node, name: &str| {
                 n.children()
                     .find(|c| c.is_element() && c.tag_name().name() == name)
@@ -479,6 +486,7 @@ mod tests {
             assert_eq!(selflink.attribute("type"), Some("application/atom+xml"));
             let feed_updated = ts::parse(&text(&root, "updated")).expect("updated is RFC 3339");
             // 4.1.2: an entry has an id, a title and an updated; the feed's updated is the newest of them (the epoch when there are none).
+            // The newest entry time and the entry count, compared with the feed's own `updated` and the input after the loop.
             let mut newest = None;
             let mut seen = 0;
             for e in root.children().filter(|c| c.is_element() && c.tag_name().name() == "entry") {
