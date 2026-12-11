@@ -10,6 +10,8 @@ use crate::ident::{is_key, is_platform_code};
 use crate::model::{ItemStatus, ItemType, TaskStatus, TaskType};
 use crate::task_state::has_dependency_cycle;
 
+// Timestamps are `time::OffsetDateTime`; the `with` attributes below write them as RFC 3339 in UTC, the form every client already reads (content_hub_core::ts).
+
 /// The roadmap seed file: phases, items and tasks that start a new instance.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]

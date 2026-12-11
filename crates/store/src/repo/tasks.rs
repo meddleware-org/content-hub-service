@@ -8,6 +8,8 @@ use time::OffsetDateTime;
 use super::{Page, PageRequest};
 use crate::Result;
 
+// Timestamps are `time::OffsetDateTime`; the `with` attributes below write them as RFC 3339 in UTC, the form every client already reads (content_hub_core::ts).
+
 /// One operator task.
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct Task {

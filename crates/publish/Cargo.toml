@@ -34,6 +34,7 @@ thiserror = { workspace = true }
 
 # Test-only dependencies.
 [dev-dependencies]
+# The `datetime!` macro builds fixed instants for the tests; it is not part of the shipped build.
 time = { workspace = true, features = ["macros"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
 axum = { workspace = true }

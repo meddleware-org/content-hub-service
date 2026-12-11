@@ -17,6 +17,9 @@ use crate::auth::Identity;
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{Body, Query, nullable};
 
+// Timestamps are `time::OffsetDateTime`; the `with` attributes below write them as RFC 3339 in UTC, the form every client already reads (content_hub_core::ts).
+// A field that can be cleared uses `nullable` (absent, null or a value).
+
 // ── phases ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /// The body of `POST /api/v1/phases`.
