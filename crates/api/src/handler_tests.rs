@@ -29,7 +29,7 @@ const ADMIN: &str = "admin-subject";
 
 /// A signed token for a subject, valid for an hour.
 fn token(sub: &str) -> String {
-    let now = chrono::Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     sign(
         &json!({"alg": "RS256", "kid": "k1"}),
         &json!({"iss": ISS, "aud": [AUD], "sub": sub, "email": "op@example.org", "exp": now + 600}),

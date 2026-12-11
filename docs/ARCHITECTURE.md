@@ -39,7 +39,7 @@ has internal wording and separate public wording, and two visibility flags (`vis
 | OpenAPI | utoipa 6: schemas from the request and response types; paths built from the route tables (`routes.rs`) | One route list drives the routers, the documents, the client's tables and the contract job; a test fails if a route is undocumented. Served at both prefixes |
 | Outbound HTTP (JWKS, Keto) | reqwest 0.13 with `rustls-no-provider`; the binary installs ring as the process-wide provider | Keeps one TLS and crypto stack (ring); no aws-lc-rs |
 | Seed format | YAML (serde-saphyr) or JSON, validated by `content_hub_core::seed` before anything is written | The operator writes YAML by hand; serde-saphyr is maintained and has no `unsafe-libyaml` dependency |
-| Time | chrono | SQLx, utoipa and the feeds share one date type |
+| Time | time | SQLx, utoipa and the feeds share one date type (`OffsetDateTime`); `content_hub_core::ts` writes it as RFC 3339 in UTC exactly as chrono did |
 | Admin authentication | Cloudflare Access in front; the backend verifies the Access JWT itself behind an `IdentityVerifier` port; roles from Keto (§4) | The platform has no login UI of its own yet; Access is the fleet's admin gate. The port lets a self-hosted OIDC login replace Access without touching handlers |
 | JWT verification | RS256 checked with ring's RSA verifier against the team JWKS | `jsonwebtoken` 11 offers only aws-lc-rs (a second crypto stack) or RustCrypto `rsa` (advisory RUSTSEC-2023-0071 fails cargo-deny) |
 | Process split | `admin`, `public`, `worker` Deployments; `migrate`, `seed` Jobs; `export-snapshot` CronJob — one binary | Least privilege per process (§3, §6); one image to build, sign and pin |

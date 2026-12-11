@@ -3,9 +3,9 @@
 //! stale `sending` into `unknown`. State moves are checked against the instance state machine by the caller; the
 //! queries also guard on the current state, so a row the janitor already took is never overwritten.
 
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::Result;
@@ -104,7 +104,7 @@ pub async fn sent_today(conn: &mut PgConnection, target_id: i64) -> Result<i64> 
 }
 
 /// Leave a queued instance for later (a daily limit): it stays `queued`.
-pub async fn defer(conn: &mut PgConnection, id: i64, until: DateTime<Utc>, why: &str) -> Result<()> {
+pub async fn defer(conn: &mut PgConnection, id: i64, until: OffsetDateTime, why: &str) -> Result<()> {
     sqlx::query!(
         "UPDATE hub.platform_instances SET next_attempt_at = $2, last_error = $3 WHERE id = $1 AND status = 'queued'",
         id,
@@ -138,7 +138,7 @@ pub async fn begin_send(conn: &mut PgConnection, id: i64, payload_sha256: &str) 
 }
 
 /// When the instance's first real attempt started (Mastodon's idempotency window; Bluesky's record key).
-pub async fn first_attempt_at(conn: &mut PgConnection, id: i64) -> Result<Option<DateTime<Utc>>> {
+pub async fn first_attempt_at(conn: &mut PgConnection, id: i64) -> Result<Option<OffsetDateTime>> {
     Ok(sqlx::query_scalar!(
         "SELECT min(started_at) FROM hub.delivery_attempts WHERE platform_instance_id = $1 AND NOT dry_run",
         id
@@ -157,7 +157,7 @@ pub struct Finish<'a> {
     /// The platform's URL or id for the post, when accepted.
     pub url_or_external_id: Option<&'a str>,
     /// When to try again, for a retry.
-    pub next_attempt_at: Option<DateTime<Utc>>,
+    pub next_attempt_at: Option<OffsetDateTime>,
     /// The reason to store on the instance.
     pub last_error: Option<&'a str>,
     /// The HTTP status, if there was an answer.

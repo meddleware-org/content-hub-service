@@ -133,7 +133,7 @@ pub async fn render(db: &PgPool, cfg: &WorkerConfig) -> Result<String, content_h
     // The latest snapshot per network, for freshness and expiry alerts.
     let snapshots = m::latest_snapshots(&mut c).await?;
     let generated: Vec<_> =
-        snapshots.iter().map(|s| (format!("{{network=\"{}\"}}", s.network), s.generated_at.timestamp())).collect();
+        snapshots.iter().map(|s| (format!("{{network=\"{}\"}}", s.network), s.generated_at.unix_timestamp())).collect();
     family(
         &mut o,
         // A snapshot that has not been regenerated for too long is itself an alert.
@@ -145,7 +145,7 @@ pub async fn render(db: &PgPool, cfg: &WorkerConfig) -> Result<String, content_h
     let expires: Vec<_> = snapshots
         .iter()
         // Only stored snapshots have an expiry.
-        .filter_map(|s| s.expires_at.map(|t| (format!("{{network=\"{}\"}}", s.network), t.timestamp())))
+        .filter_map(|s| s.expires_at.map(|t| (format!("{{network=\"{}\"}}", s.network), t.unix_timestamp())))
         .collect();
     family(
         &mut o,

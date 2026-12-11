@@ -1,8 +1,8 @@
 //! Operators seen by the admin API: only the identity provider's subject and a display name.
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use crate::Result;
 
@@ -14,9 +14,11 @@ pub struct User {
     /// The name shown.
     pub display_name: String,
     /// When they first signed in.
-    pub first_seen_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub first_seen_at: OffsetDateTime,
     /// When they last signed in.
-    pub last_seen_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub last_seen_at: OffsetDateTime,
 }
 
 /// Create or refresh the operator's row (on every authenticated request; cheap, one row).

@@ -1,9 +1,9 @@
 //! The append-only audit log: every admin change records who, what and the before/after state.
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use super::{Page, PageRequest};
 use crate::Result;
@@ -14,7 +14,8 @@ pub struct AuditEntry {
     /// The entry's id.
     pub id: i64,
     /// When the change was made.
-    pub at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub at: OffsetDateTime,
     /// The subject of the person who made it.
     pub actor_subject: String,
     /// What was done.

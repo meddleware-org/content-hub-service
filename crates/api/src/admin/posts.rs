@@ -6,12 +6,12 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
-use chrono::{DateTime, Utc};
 use content_hub_core::model::{PostStatus, PostingMode};
 use content_hub_store::repo::instances::{Instance, NewInstance};
 use content_hub_store::repo::posts::{Post, PostFields, PostFilter, PostRevision};
 use content_hub_store::repo::{Page, PageRequest, audit, instances, platforms, posts, spend, targets};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 
 use super::prepare::{over_cap, prepare};
 use super::{AdminState, found, json, normalise_body, parse_enum, text};
@@ -115,7 +115,8 @@ pub struct Enqueue {
     pub targets: Vec<EnqueueTarget>,
     /// When automated sends may start (default: now).
     #[serde(default)]
-    pub scheduled_at: Option<DateTime<Utc>>,
+    #[serde(with = "content_hub_core::ts::option")]
+    pub scheduled_at: Option<OffsetDateTime>,
 }
 
 /// Why one target was refused.
@@ -286,7 +287,7 @@ pub async fn enqueue(
         // A manual platform is posted by a person, so it is never queued for the worker.
         let manual = p.mode == PostingMode::Manual;
         // Automated sends may start now unless a time was given.
-        let queued_at = b.scheduled_at.unwrap_or_else(Utc::now);
+        let queued_at = b.scheduled_at.unwrap_or_else(OffsetDateTime::now_utc);
         let new = |status, last_error| NewInstance {
             post_id: id,
             platform_target_id: t.target_id,

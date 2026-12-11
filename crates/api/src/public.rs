@@ -7,11 +7,11 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use chrono::{DateTime, Utc};
 use content_hub_store::repo::public::{self as repo, Audience, FeedEntry, PublicPhase, PublicSnapshot};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 use crate::error::ApiError;
 use crate::{not_found, openapi, probe};
@@ -90,7 +90,8 @@ pub struct Roadmap {
     /// The response schema version (bumped only on a breaking change).
     pub schema_version: u32,
     /// The newest change to anything shown.
-    pub updated_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub updated_at: Option<OffsetDateTime>,
     /// The visible phases, each with its visible items.
     pub phases: Vec<PublicPhase>,
 }
@@ -192,8 +193,8 @@ pub fn json_feed(cfg: &PublicConfig, entries: &[FeedEntry]) -> serde_json::Value
             "id": format!("urn:uuid:{}", e.id),
             "title": e.title,
             "content_text": e.body_markdown,
-            "date_published": e.published_at.to_rfc3339(),
-            "date_modified": e.updated_at.to_rfc3339(),
+            "date_published": content_hub_core::ts::format_numeric(&e.published_at),
+            "date_modified": content_hub_core::ts::format_numeric(&e.updated_at),
         })).collect::<Vec<_>>(),
     })
 }
@@ -228,14 +229,17 @@ pub fn rss(cfg: &PublicConfig, entries: &[FeedEntry]) -> String {
         xml(&cfg.feed_title)
     ));
     if let Some(newest) = entries.first() {
-        out.push_str(&format!("<lastBuildDate>{}</lastBuildDate>", newest.published_at.to_rfc2822()));
+        out.push_str(&format!(
+            "<lastBuildDate>{}</lastBuildDate>",
+            content_hub_core::ts::format_rfc2822(&newest.published_at)
+        ));
     }
     for e in entries {
         out.push_str(&format!(
             "<item><title>{}</title><guid isPermaLink=\"false\">urn:uuid:{}</guid><pubDate>{}</pubDate><description>{}</description></item>",
             xml(&e.title),
             e.id,
-            e.published_at.to_rfc2822(),
+            content_hub_core::ts::format_rfc2822(&e.published_at),
             xml(&e.body_markdown)
         ));
     }
@@ -252,7 +256,7 @@ pub fn atom(cfg: &PublicConfig, entries: &[FeedEntry]) -> String {
         .iter()
         .map(|e| e.updated_at)
         .max()
-        .map_or_else(|| "1970-01-01T00:00:00Z".to_string(), |t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+        .map_or_else(|| "1970-01-01T00:00:00Z".to_string(), |t| content_hub_core::ts::format_secs(&t));
     // The prolog and the root element, with the Atom namespace.
     let mut out =
         String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">");
@@ -272,8 +276,8 @@ pub fn atom(cfg: &PublicConfig, entries: &[FeedEntry]) -> String {
             "<entry><title>{}</title><id>urn:uuid:{}</id><updated>{}</updated><published>{}</published><content type=\"text\">{}</content></entry>",
             xml(&e.title),
             e.id,
-            e.updated_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-            e.published_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            content_hub_core::ts::format_secs(&e.updated_at),
+            content_hub_core::ts::format_secs(&e.published_at),
             xml(&e.body_markdown)
         ));
     }
@@ -382,8 +386,8 @@ mod tests {
             id: uuid::Uuid::nil(),
             title: "A & B <c>".into(),
             body_markdown: "x\u{1}y".into(),
-            published_at: DateTime::from_timestamp(1_800_000_000, 0).expect("time"),
-            updated_at: DateTime::from_timestamp(1_800_000_100, 0).expect("time"),
+            published_at: OffsetDateTime::from_unix_timestamp(1_800_000_000).expect("time"),
+            updated_at: OffsetDateTime::from_unix_timestamp(1_800_000_100).expect("time"),
         }
     }
 

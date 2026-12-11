@@ -10,12 +10,12 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
 use content_hub_core::platform::discord;
 use content_hub_publish::{Http, Request};
 use content_hub_store::repo::{metrics as m, settings, spend};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 use crate::{WorkerConfig, WorkerError};
 
@@ -61,14 +61,11 @@ pub async fn maybe_send(db: &PgPool, http: &Http, a: &AlertConfig, cfg: &WorkerC
     let mut tx = db.begin().await?;
     // The alert state is locked for the transaction, so two workers cannot send the same summary.
     let state = settings::lock(&mut tx, settings::ALERTS_STATE, &json!({})).await?;
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     // An interval too large to convert falls back to an hour.
-    let every = chrono::Duration::from_std(a.every).unwrap_or(chrono::Duration::hours(1));
-    let last: Option<DateTime<Utc>> = state
-        .get("last_sent_at")
-        .and_then(Value::as_str)
-        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-        .map(|d| d.with_timezone(&Utc));
+    let every = time::Duration::try_from(a.every).unwrap_or(time::Duration::hours(1));
+    let last: Option<OffsetDateTime> =
+        state.get("last_sent_at").and_then(Value::as_str).and_then(|s| content_hub_core::ts::parse(s).ok());
     // A summary is sent at most once per interval.
     if last.is_some_and(|l| now - l < every) {
         return Ok(false);
@@ -83,11 +80,11 @@ pub async fn maybe_send(db: &PgPool, http: &Http, a: &AlertConfig, cfg: &WorkerC
         lines.push(format!(
             "{} since {} (resolve them in the admin hub).",
             parts.join(", "),
-            since.format("%Y-%m-%d %H:%M UTC")
+            content_hub_core::ts::format_minutes(&since)
         ));
     }
     // Spend levels are remembered per month, so each level is reported once a month.
-    let month = now.format("%Y-%m").to_string();
+    let month = format!("{:04}-{:02}", now.year(), u8::from(now.month()));
     let mut reported = state.pointer(&format!("/spend_levels/{month}")).cloned().unwrap_or_else(|| json!({}));
     for r in m::spend(&mut tx).await? {
         let caps = spend::applicable(
@@ -128,7 +125,7 @@ pub async fn maybe_send(db: &PgPool, http: &Http, a: &AlertConfig, cfg: &WorkerC
     // Recorded either way, so an unreachable channel is not retried every minute; the metrics still show it all.
     let mut next = state.clone();
     // Recorded whether or not delivery worked, so a dead channel is not retried every minute.
-    next["last_sent_at"] = json!(now.to_rfc3339());
+    next["last_sent_at"] = json!(content_hub_core::ts::format_numeric(&now));
     next["spend_levels"] = json!({ month: reported });
     settings::set(&mut tx, settings::ALERTS_STATE, &next, crate::ACTOR).await?;
     tx.commit().await?;

@@ -3,13 +3,13 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
-use chrono::{DateTime, Duration, Utc};
 use content_hub_core::model::{LinkKind, TaskStatus, TaskType};
 use content_hub_core::task_state::{self, TaskContext, TaskTransitionError, has_dependency_cycle};
 use content_hub_store::repo::tasks::{Task, TaskFields, TaskFilter, TaskLink, TaskPlatform};
 use content_hub_store::repo::{Page, PageRequest, audit, tasks};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
+use time::{Duration, OffsetDateTime};
 
 use super::{AdminState, found, https_url, json, key, parse_enum, text};
 use crate::auth::Identity;
@@ -45,7 +45,8 @@ pub struct NewTask {
     pub roadmap_item_id: Option<i64>,
     /// When it is scheduled.
     #[serde(default)]
-    pub scheduled_at: Option<DateTime<Utc>>,
+    #[serde(with = "content_hub_core::ts::option")]
+    pub scheduled_at: Option<OffsetDateTime>,
     /// Days between reviews of a recurring task.
     #[serde(default)]
     pub review_interval_days: Option<i32>,
@@ -76,14 +77,14 @@ pub struct TaskPatch {
     #[serde(default, deserialize_with = "nullable")]
     pub roadmap_item_id: Option<Option<i64>>,
     /// A new date; `null` clears it.
-    #[serde(default, deserialize_with = "nullable")]
-    pub scheduled_at: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "content_hub_core::ts::nullable")]
+    pub scheduled_at: Option<Option<OffsetDateTime>>,
     /// A new review interval; `null` clears it.
     #[serde(default, deserialize_with = "nullable")]
     pub review_interval_days: Option<Option<i32>>,
     /// A new next review; `null` clears it.
-    #[serde(default, deserialize_with = "nullable")]
-    pub next_review_at: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "content_hub_core::ts::nullable")]
+    pub next_review_at: Option<Option<OffsetDateTime>>,
     /// A new assignee; `null` clears it.
     #[serde(default, deserialize_with = "nullable")]
     pub assignee_subject: Option<Option<String>>,
@@ -224,7 +225,7 @@ pub async fn list(State(s): State<AdminState>, Query(q): Query<TaskQuery>) -> Ap
         roadmap_item_id: q.roadmap_item_id,
         entity_gated: q.entity_gated,
         // `review_due=true` means tasks whose review date has passed.
-        review_due_before: q.review_due.filter(|b| *b).map(|_| Utc::now()),
+        review_due_before: q.review_due.filter(|b| *b).map(|_| OffsetDateTime::now_utc()),
     };
     Ok(Json(tasks::list(&mut c, &f, page).await?))
 }
@@ -251,7 +252,7 @@ pub async fn create(
         scheduled_at: b.scheduled_at,
         review_interval_days: b.review_interval_days,
         // A recurring task's first review is one interval from now.
-        next_review_at: b.review_interval_days.map(|d| Utc::now() + Duration::days(i64::from(d))),
+        next_review_at: b.review_interval_days.map(|d| OffsetDateTime::now_utc() + Duration::days(i64::from(d))),
         // A new task is unassigned.
         assignee_subject: None,
         entity_gated: b.entity_gated,

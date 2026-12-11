@@ -1,8 +1,8 @@
 //! Posts (canonical Markdown) and their revision history.
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::{Page, PageRequest};
@@ -34,9 +34,11 @@ pub struct Post {
     /// The subject of the person who created it.
     pub created_by: String,
     /// When it was created.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub created_at: OffsetDateTime,
     /// When it last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// One saved revision of a post.
@@ -53,7 +55,8 @@ pub struct PostRevision {
     /// Who saved it.
     pub created_by: String,
     /// When it was saved.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub created_at: OffsetDateTime,
 }
 
 /// The writable fields of a post.

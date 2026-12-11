@@ -23,7 +23,7 @@ reqwest = { workspace = true }
 rustls = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["net", "time"] }
-chrono = { workspace = true }
+time = { workspace = true }
 uuid = { workspace = true }
 ring = { workspace = true }
 base64 = { workspace = true }
@@ -34,5 +34,6 @@ thiserror = { workspace = true }
 
 # Test-only dependencies.
 [dev-dependencies]
+time = { workspace = true, features = ["macros"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
 axum = { workspace = true }

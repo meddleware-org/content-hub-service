@@ -1,9 +1,9 @@
 //! Platform definitions (seeded from the generic list; limits, templates and the enabled flag are editable).
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use crate::Result;
 
@@ -41,9 +41,11 @@ pub struct PlatformDefinition {
     /// Free text for the operator.
     pub notes: String,
     /// When it was created.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub created_at: OffsetDateTime,
     /// When it last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// The editable fields.

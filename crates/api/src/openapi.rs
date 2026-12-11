@@ -349,6 +349,17 @@ mod tests {
         }
     }
 
+    /// A timestamp field is described as a `date-time` string, as it was when the model used chrono (a client generator relies on it).
+    #[test]
+    fn a_timestamp_field_is_a_date_time_string() {
+        use utoipa::PartialSchema;
+        let v = serde_json::to_value(content_hub_store::repo::items::Item::schema()).expect("json");
+        let planned = &v["properties"]["planned_at"];
+        // An optional timestamp is a string, or null.
+        assert!(planned.to_string().contains("\"format\":\"date-time\""), "planned_at: {planned}");
+        assert!(planned.to_string().contains("string"), "planned_at: {planned}");
+    }
+
     /// The public document names no admin route.
     #[test]
     fn the_public_document_names_no_admin_route() {

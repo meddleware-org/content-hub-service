@@ -12,8 +12,8 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
+use time::OffsetDateTime;
 
 use super::{Reply, reason};
 use crate::delivery::Sent;
@@ -83,18 +83,19 @@ pub fn parse_instance_limits(body: &str) -> Option<InstanceLimits> {
 }
 
 /// The delay until an `X-RateLimit-Reset` time.
-pub fn reset_delay(value: &str, now: DateTime<Utc>) -> Option<Duration> {
-    let at = DateTime::parse_from_rfc3339(value.trim()).ok()?.with_timezone(&Utc);
-    Some((at - now).to_std().unwrap_or_default())
+pub fn reset_delay(value: &str, now: OffsetDateTime) -> Option<Duration> {
+    let at = crate::ts::parse(value.trim()).ok()?;
+    // A reset time already past is no delay.
+    Some(Duration::try_from(at - now).unwrap_or_default())
 }
 
 /// Whether a repeat with the same key is still safe.
-pub fn window_open(first_attempt_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
-    (now - first_attempt_at).to_std().is_ok_and(|d| d < IDEMPOTENCY_WINDOW) || now <= first_attempt_at
+pub fn window_open(first_attempt_at: OffsetDateTime, now: OffsetDateTime) -> bool {
+    Duration::try_from(now - first_attempt_at).is_ok_and(|d| d < IDEMPOTENCY_WINDOW) || now <= first_attempt_at
 }
 
 /// Classify the reply. `window` is [`window_open`] for this attempt.
-pub fn classify(r: &Reply, window: bool, now: DateTime<Utc>) -> Sent {
+pub fn classify(r: &Reply, window: bool, now: OffsetDateTime) -> Sent {
     let v = r.json();
     let said = v.as_ref().and_then(|v| v.get("error")).and_then(Value::as_str).map(str::to_owned);
     let why = reason(r, said);
@@ -124,7 +125,6 @@ pub fn classify(r: &Reply, window: bool, now: DateTime<Utc>) -> Sent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
 
     /// A reply with no headers.
     fn reply(status: u16, body: &str) -> Reply {
@@ -132,8 +132,8 @@ mod tests {
     }
 
     /// A time on a fixed day in October 2026.
-    fn t(h: u32, m: u32) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 10, 29, h, m, 0).single().expect("time")
+    fn t(h: u32, m: u32) -> OffsetDateTime {
+        time::macros::datetime!(2026-10-29 0:00 UTC) + time::Duration::minutes(i64::from(h) * 60 + i64::from(m))
     }
 
     /// Bases and bodies.

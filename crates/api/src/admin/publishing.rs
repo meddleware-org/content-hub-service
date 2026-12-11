@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
-use chrono::{DateTime, Utc};
 use content_hub_core::ident::is_secret_ref;
 use content_hub_core::instance_state::{self, Actor};
 use content_hub_core::model::{ExternalStatus, InstanceStatus, Markup, PostingMode};
@@ -19,6 +18,7 @@ use content_hub_store::repo::targets::{PlatformTarget, TargetFields};
 use content_hub_store::repo::{Page, PageRequest, audit, instances, platforms, posts, spend, targets};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use time::OffsetDateTime;
 
 use super::prepare::{over_cap, prepare};
 use super::{AdminState, found, https_url, json, parse_enum, text};
@@ -69,7 +69,8 @@ pub struct InstanceMove {
     pub url_or_external_id: Option<String>,
     /// With `to: queued` (a retry): when the worker may send it.
     #[serde(default)]
-    pub scheduled_at: Option<DateTime<Utc>>,
+    #[serde(with = "content_hub_core::ts::option")]
+    pub scheduled_at: Option<OffsetDateTime>,
     /// A third party's progress (KOL, directory); `null` clears it.
     #[serde(default, deserialize_with = "nullable")]
     pub external_status: Option<Option<String>>,

@@ -1,9 +1,9 @@
 //! The signed roadmap snapshots (ADR-0007): one row per (network, SHA-256). Renewing the storage of an unchanged
 //! snapshot updates its row (new blob, new expiry); a changed roadmap is a new row.
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use crate::Result;
 
@@ -15,7 +15,8 @@ pub struct Snapshot {
     /// The network it is for.
     pub network: String,
     /// When it was generated.
-    pub generated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub generated_at: OffsetDateTime,
     /// The version of the document's format.
     pub schema_version: i32,
     /// The SHA-256 of the document.
@@ -33,7 +34,8 @@ pub struct Snapshot {
     /// How many Walrus epochs it was stored for.
     pub epochs: Option<i32>,
     /// When the storage is estimated to run out.
-    pub expires_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub expires_at: Option<OffsetDateTime>,
 }
 
 /// What to record.
@@ -42,7 +44,7 @@ pub struct NewSnapshot<'a> {
     /// The network.
     pub network: &'a str,
     /// When it was generated.
-    pub generated_at: DateTime<Utc>,
+    pub generated_at: OffsetDateTime,
     /// The document format version.
     pub schema_version: i32,
     /// The SHA-256 of the document.
@@ -60,7 +62,7 @@ pub struct NewSnapshot<'a> {
     /// The Walrus epochs, if stored.
     pub epochs: Option<i32>,
     /// When the storage runs out, if stored.
-    pub expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<OffsetDateTime>,
 }
 
 /// The most recently generated snapshot of a network.

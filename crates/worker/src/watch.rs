@@ -12,10 +12,10 @@ use std::fmt::Write as _;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use chrono::Utc;
 use content_hub_core::ident::is_sui_address;
 use content_hub_publish::{Http, Request};
 use serde_json::{Value, json};
+use time::OffsetDateTime;
 
 /// The coins that are always reported (zero when the wallet holds none): SUI by its one canonical type, WAL by the type
 /// the operator configured (`WATCH_WAL_TYPE`: the WAL package differs per network). A coin is identified by its **full**
@@ -245,7 +245,7 @@ pub async fn poll_once(http: &Http, cfg: &WatchConfig, watch: &Watch) {
             // A transport failure is named by its class, without the URL.
             Err(f) => Err(format!("{f:?}")),
         };
-        watch.record(&w.label, result, Utc::now().timestamp());
+        watch.record(&w.label, result, OffsetDateTime::now_utc().unix_timestamp());
     }
 }
 

@@ -1,10 +1,10 @@
 //! Platform instances (one post on one target) and their delivery attempts: what the admin API needs. The
 //! worker's claim, finish and janitor queries are in [`super::delivery`].
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::{Page, PageRequest};
@@ -30,15 +30,19 @@ pub struct Instance {
     /// The platform's URL or id for the post.
     pub url_or_external_id: Option<String>,
     /// When it is to be sent.
-    pub scheduled_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub scheduled_at: Option<OffsetDateTime>,
     /// When it was posted.
-    pub posted_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub posted_at: Option<OffsetDateTime>,
     /// When the worker claimed it; set only while the status is `sending`.
-    pub sending_started_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub sending_started_at: Option<OffsetDateTime>,
     /// How many sends were claimed.
     pub attempt_count: i32,
     /// When the next attempt is due.
-    pub next_attempt_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub next_attempt_at: Option<OffsetDateTime>,
     /// The last error, if any.
     pub last_error: Option<String>,
     /// The key that makes a retried send safe where the platform honours it.
@@ -56,9 +60,11 @@ pub struct Instance {
     /// The SHA-256 of the payload.
     pub payload_sha256: Option<String>,
     /// When the instance was created.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub created_at: OffsetDateTime,
     /// When it last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// A rendered, validated payload (the enqueue step's output).
@@ -80,9 +86,11 @@ pub struct Attempt {
     /// The attempt's id.
     pub id: i64,
     /// When it started.
-    pub started_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub started_at: OffsetDateTime,
     /// When it finished (empty while it is in flight).
-    pub finished_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub finished_at: Option<OffsetDateTime>,
     /// How it ended.
     pub outcome: Option<String>,
     /// The HTTP status, if there was an answer.
@@ -171,7 +179,7 @@ pub struct NewInstance<'a> {
     /// The starting status.
     pub status: &'a str,
     /// When to send it.
-    pub scheduled_at: Option<DateTime<Utc>>,
+    pub scheduled_at: Option<OffsetDateTime>,
     /// The expected cost.
     pub cost_estimate_usd_micros: i64,
     /// The validated payload.
@@ -229,7 +237,7 @@ pub async fn operator_move(
     id: i64,
     to: &str,
     url_or_external_id: Option<&str>,
-    scheduled_at: Option<DateTime<Utc>>,
+    scheduled_at: Option<OffsetDateTime>,
 ) -> Result<Instance> {
     Ok(sqlx::query_as!(
         Instance,
@@ -264,7 +272,7 @@ pub async fn set_external_status(conn: &mut PgConnection, id: i64, external: Opt
 }
 
 /// Upcoming queued instances (the schedule view).
-pub async fn upcoming(conn: &mut PgConnection, until: DateTime<Utc>) -> Result<Vec<Instance>> {
+pub async fn upcoming(conn: &mut PgConnection, until: OffsetDateTime) -> Result<Vec<Instance>> {
     Ok(sqlx::query_as!(
         Instance,
         r#"SELECT * FROM hub.platform_instances WHERE status = 'queued' AND COALESCE(next_attempt_at, scheduled_at) <= $1

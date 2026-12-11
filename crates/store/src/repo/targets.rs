@@ -1,9 +1,9 @@
 //! Platform targets: an operator's destinations. `secret_ref` is the NAME of an environment variable, never a value.
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use crate::Result;
 
@@ -31,9 +31,11 @@ pub struct PlatformTarget {
     /// Real sends (see the worker's live rules); off means dry runs.
     pub live: bool,
     /// When it was created.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub created_at: OffsetDateTime,
     /// When it last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// The writable fields of a target.

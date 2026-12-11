@@ -114,7 +114,7 @@ async fn queued(pool: &PgPool, target_id: i64, cost: i64) -> i64 {
             override_title: None,
             override_body: None,
             status: "queued",
-            scheduled_at: Some(Utc::now() - chrono::Duration::seconds(1)),
+            scheduled_at: Some(OffsetDateTime::now_utc() - time::Duration::seconds(1)),
             cost_estimate_usd_micros: cost,
             payload: &payload,
             last_error: None,
@@ -628,7 +628,7 @@ mod e2e {
 
     /// Send a request to a router and return the status and the JSON body.
     async fn call(r: &Router, method: &str, path: &str, body: Option<Value>) -> (StatusCode, Value) {
-        let now = Utc::now().timestamp();
+        let now = OffsetDateTime::now_utc().unix_timestamp();
         let token = sign(
             &json!({"alg": "RS256", "kid": "k1"}),
             &json!({"iss": ISS, "aud": ["aud"], "sub": ADMIN, "email": "op@example.org", "exp": now + 600}),

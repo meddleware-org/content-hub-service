@@ -3,7 +3,6 @@
 
 use axum::extract::State;
 use axum::{Extension, Json};
-use chrono::{Duration, Utc};
 use content_hub_core::model::SpendScope;
 use content_hub_store::repo::audit::AuditEntry;
 use content_hub_store::repo::budgets::{SpendCap, Usage};
@@ -13,6 +12,7 @@ use content_hub_store::repo::stats::Stats;
 use content_hub_store::repo::tasks::{Task, TaskFilter};
 use content_hub_store::repo::{Page, PageRequest, audit, budgets, instances, settings, stats as stats_repo, tasks};
 use serde::{Deserialize, Serialize};
+use time::{Duration, OffsetDateTime};
 
 use super::{AdminState, Ceilings, json, parse_enum};
 use crate::auth::Identity;
@@ -198,7 +198,7 @@ pub struct Schedule {
 /// `GET /api/v1/schedule`: instances and reviews due in the next days.
 pub async fn schedule(State(s): State<AdminState>, Query(q): Query<ScheduleQuery>) -> ApiResult<Json<Schedule>> {
     // The window is 1 to 90 days, 14 by default.
-    let until = Utc::now() + Duration::days(q.days.unwrap_or(14).clamp(1, 90));
+    let until = OffsetDateTime::now_utc() + Duration::days(q.days.unwrap_or(14).clamp(1, 90));
     let mut c = s.db.acquire().await?;
     let reviews_due = tasks::list(
         &mut c,

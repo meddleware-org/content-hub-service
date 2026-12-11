@@ -19,10 +19,10 @@ pub mod blob;
 pub mod net;
 
 use base64::Engine;
-use chrono::{DateTime, SecondsFormat, Utc};
 use content_hub_core::delivery::Sent;
 use content_hub_core::platform::{Kind, Reply, bluesky, discord, excerpt, mastodon, scrub_sent, telegram, x};
 use serde_json::{Value, json};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 pub use net::{Failure, Http, Request};
@@ -51,9 +51,9 @@ pub struct Context<'a> {
     /// The key that makes a repeated send safe where the platform honours it.
     pub idempotency_key: Uuid,
     /// When the first attempt was made.
-    pub first_attempt_at: DateTime<Utc>,
+    pub first_attempt_at: OffsetDateTime,
     /// The current time.
-    pub now: DateTime<Utc>,
+    pub now: OffsetDateTime,
 }
 
 /// What a send produced, for the attempt record.
@@ -162,8 +162,8 @@ fn report(r: &Reply, sent: Sent, secret: Option<&str>, request: Value) -> Report
 }
 
 /// A time as RFC 3339 with milliseconds and `Z`.
-fn rfc3339(t: DateTime<Utc>) -> String {
-    t.to_rfc3339_opts(SecondsFormat::Millis, true)
+fn rfc3339(t: OffsetDateTime) -> String {
+    content_hub_core::ts::format_millis(&t)
 }
 
 /// Post to a Discord webhook.
@@ -232,7 +232,8 @@ fn bluesky_pds(ctx: &Context<'_>) -> Result<String, String> {
 
 /// The record key for a Bluesky post, derived from the first attempt's time and the idempotency key so a retry reuses it.
 fn bluesky_rkey(ctx: &Context<'_>) -> String {
-    let micros = u64::try_from(ctx.first_attempt_at.timestamp_micros()).unwrap_or(0);
+    // Whole microseconds since the epoch (a time before it counts as 0, as before).
+    let micros = u64::try_from(ctx.first_attempt_at.unix_timestamp_nanos() / 1_000).unwrap_or(0);
     bluesky::rkey(micros, ctx.idempotency_key.as_bytes())
 }
 
@@ -338,7 +339,7 @@ async fn send_x(http: &Http, ctx: &Context<'_>) -> Report {
         Err(e) => return refused(e, request),
     };
     let url = format!("{}{}", base.trim_end_matches('/'), x::CREATE_PATH);
-    let (n, ts) = (nonce(), ctx.now.timestamp().to_string());
+    let (n, ts) = (nonce(), ctx.now.unix_timestamp().to_string());
     let params = x::oauth_params(&c, &n, &ts);
     let sig = oauth1_signature(
         &x::signing_key(&c.consumer_secret, &c.access_token_secret),
@@ -346,7 +347,9 @@ async fn send_x(http: &Http, ctx: &Context<'_>) -> Report {
     );
     let r = Request::post(url, x::body(ctx.body)).header("authorization", x::authorization(&params, &sig));
     match http.send(r).await {
-        Ok(reply) => report(&reply, x::classify(&reply, ctx.now.timestamp()), Some(&c.access_token_secret), request),
+        Ok(reply) => {
+            report(&reply, x::classify(&reply, ctx.now.unix_timestamp()), Some(&c.access_token_secret), request)
+        }
         Err(f) => Report { sent: f.to_sent(), http_status: None, excerpt: None, request },
     }
 }

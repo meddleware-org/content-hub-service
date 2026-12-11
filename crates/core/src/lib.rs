@@ -11,6 +11,7 @@
 //! - [`net`] — which hosts and addresses are public (the SSRF rules).
 //! - [`seed`] — the instance roadmap seed file: its shape and its validation.
 //! - [`snapshot`] — the trustless roadmap snapshot: canonical JSON and the Sui personal-message signature.
+//! - [`ts`] — the timestamp wire form (RFC 3339 in UTC, the way every client already reads it).
 //! - [`vectors`] — the golden vectors shared with `@meddleware/content-hub-client`.
 
 #![forbid(unsafe_code)]
@@ -37,6 +38,8 @@ pub mod snapshot;
 pub mod task_state;
 /// Canonical content, rendering, counting and segmentation.
 pub mod text;
+/// The timestamp wire form.
+pub mod ts;
 /// The golden vectors.
 pub mod vectors;
 

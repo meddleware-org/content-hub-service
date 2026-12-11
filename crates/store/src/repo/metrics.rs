@@ -2,6 +2,7 @@
 //! time so every replica reports the same values.
 
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use crate::Result;
 
@@ -42,9 +43,9 @@ pub struct SnapshotStat {
     /// The network.
     pub network: String,
     /// When the snapshot was generated.
-    pub generated_at: chrono::DateTime<chrono::Utc>,
+    pub generated_at: OffsetDateTime,
     /// When its storage is estimated to run out, if it is stored.
-    pub expires_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub expires_at: Option<OffsetDateTime>,
 }
 
 /// The latest snapshot of every network (none before the first export).
@@ -102,7 +103,7 @@ pub async fn spend(conn: &mut PgConnection) -> Result<Vec<PlatformSpend>> {
 }
 
 /// Instances that became `failed` or `unknown` after `since` (for the alert summary).
-pub async fn problems_since(conn: &mut PgConnection, since: chrono::DateTime<chrono::Utc>) -> Result<Vec<StatusCount>> {
+pub async fn problems_since(conn: &mut PgConnection, since: OffsetDateTime) -> Result<Vec<StatusCount>> {
     Ok(sqlx::query_as!(
         StatusCount,
         r#"SELECT status AS "status!", count(*)::bigint AS "n!" FROM hub.platform_instances

@@ -7,6 +7,7 @@ use content_hub_core::platforms::DefinitionsFile;
 use content_hub_core::seed::SeedFile;
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use super::{audit, items, phases, platforms, tasks};
 use crate::Result;
@@ -138,7 +139,7 @@ pub async fn apply_seed(tx: &mut PgConnection, seed: &SeedFile, actor: &str, rep
                 next_review_at: t
                     .review_interval_days
                     // A recurring task's first review is one interval from now.
-                    .map(|d| chrono::Utc::now() + chrono::Duration::days(i64::from(d))),
+                    .map(|d| OffsetDateTime::now_utc() + time::Duration::days(i64::from(d))),
                 // A seed never assigns a person.
                 assignee_subject: None,
                 entity_gated: t.entity_gated,

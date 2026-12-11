@@ -1,8 +1,8 @@
 //! Roadmap items.
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::{Page, PageRequest};
@@ -36,15 +36,20 @@ pub struct Item {
     /// Where it stands.
     pub status: String,
     /// When it is planned to start (never public).
-    pub planned_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub planned_at: Option<OffsetDateTime>,
     /// When it is due (never public).
-    pub due_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub due_at: Option<OffsetDateTime>,
     /// The one date the public sees, when the operator chooses to publish it.
-    pub public_due_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub public_due_at: Option<OffsetDateTime>,
     /// When it was created.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub created_at: OffsetDateTime,
     /// When it last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// The writable fields of an item.
@@ -71,11 +76,11 @@ pub struct ItemFields {
     /// Where it stands.
     pub status: String,
     /// When it is planned to start.
-    pub planned_at: Option<DateTime<Utc>>,
+    pub planned_at: Option<OffsetDateTime>,
     /// When it is due.
-    pub due_at: Option<DateTime<Utc>>,
+    pub due_at: Option<OffsetDateTime>,
     /// The date the public sees, if any.
-    pub public_due_at: Option<DateTime<Utc>>,
+    pub public_due_at: Option<OffsetDateTime>,
 }
 
 impl From<&Item> for ItemFields {

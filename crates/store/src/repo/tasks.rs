@@ -1,9 +1,9 @@
 //! Tasks, their dependencies, platforms and links. Status changes go through `set_status` only (the API checks the
 //! state machine in `content-hub-core` first; the table's CHECKs hold the column invariants).
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use super::{Page, PageRequest};
 use crate::Result;
@@ -28,21 +28,26 @@ pub struct Task {
     /// Why it is blocked (set only while blocked).
     pub blocked_reason: Option<String>,
     /// When it is scheduled.
-    pub scheduled_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub scheduled_at: Option<OffsetDateTime>,
     /// When it was finished (set only when done).
-    pub completed_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub completed_at: Option<OffsetDateTime>,
     /// Days between reviews of a recurring task.
     pub review_interval_days: Option<i32>,
     /// When the next review is due.
-    pub next_review_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub next_review_at: Option<OffsetDateTime>,
     /// The subject of the person it is assigned to.
     pub assignee_subject: Option<String>,
     /// Whether it waits for the legal entity to exist.
     pub entity_gated: bool,
     /// When it was created.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub created_at: OffsetDateTime,
     /// When it last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// Fields set on create or update (not the status: see `set_status`).
@@ -59,11 +64,11 @@ pub struct TaskFields {
     /// The description.
     pub description: String,
     /// When it is scheduled.
-    pub scheduled_at: Option<DateTime<Utc>>,
+    pub scheduled_at: Option<OffsetDateTime>,
     /// Days between reviews.
     pub review_interval_days: Option<i32>,
     /// When the next review is due.
-    pub next_review_at: Option<DateTime<Utc>>,
+    pub next_review_at: Option<OffsetDateTime>,
     /// The assignee's subject.
     pub assignee_subject: Option<String>,
     /// Whether it waits for the legal entity.
@@ -117,7 +122,8 @@ pub struct TaskLink {
     /// A short label.
     pub label: String,
     /// When it was added.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub created_at: OffsetDateTime,
 }
 
 /// A filter for the list of tasks.
@@ -132,7 +138,7 @@ pub struct TaskFilter {
     /// Only tasks that do or do not wait for the entity.
     pub entity_gated: Option<bool>,
     /// Tasks whose review is due at or before this time.
-    pub review_due_before: Option<DateTime<Utc>>,
+    pub review_due_before: Option<OffsetDateTime>,
 }
 
 /// A page of tasks matching the filter.
@@ -179,7 +185,7 @@ pub async fn id_by_key(conn: &mut PgConnection, key: &str) -> Result<Option<i64>
 /// Insert a task with a starting status.
 pub async fn insert(conn: &mut PgConnection, f: &TaskFields, status: &str) -> Result<Task> {
     // A task created as done gets its completion time now (the database requires it).
-    let completed: Option<DateTime<Utc>> = (status == "done").then(Utc::now);
+    let completed: Option<OffsetDateTime> = (status == "done").then(OffsetDateTime::now_utc);
     Ok(sqlx::query_as!(
         Task,
         r#"INSERT INTO hub.tasks (roadmap_item_id, key, task_type, title, description, status, scheduled_at, completed_at,
@@ -229,7 +235,7 @@ pub async fn update(conn: &mut PgConnection, id: i64, f: &TaskFields) -> Result<
 /// Upsert by key for the seed import; the status is set directly (an import is not a transition).
 pub async fn upsert(conn: &mut PgConnection, f: &TaskFields, status: &str) -> Result<Task> {
     // The same for an import that sets a task to done.
-    let completed: Option<DateTime<Utc>> = (status == "done").then(Utc::now);
+    let completed: Option<OffsetDateTime> = (status == "done").then(OffsetDateTime::now_utc);
     Ok(sqlx::query_as!(
         Task,
         r#"INSERT INTO hub.tasks (roadmap_item_id, key, task_type, title, description, status, scheduled_at, completed_at,

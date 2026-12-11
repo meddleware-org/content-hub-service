@@ -10,7 +10,6 @@ use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::IntoResponse;
-use chrono::{TimeZone, Utc};
 use content_hub_core::delivery::Sent;
 use content_hub_core::platform::{Kind, x};
 use serde_json::{Value, json};
@@ -114,8 +113,8 @@ fn ctx<'a>(kind: Kind, base: &'a str, ext: Option<&'a str>, config: &'a Value, s
         body: "Hello @everyone https://example.org/a",
         post_public_id: POST,
         idempotency_key: KEY,
-        first_attempt_at: Utc.with_ymd_and_hms(2026, 10, 29, 12, 0, 0).single().expect("t"),
-        now: Utc.with_ymd_and_hms(2026, 10, 29, 12, 1, 0).single().expect("t"),
+        first_attempt_at: time::macros::datetime!(2026-10-29 12:00:00 UTC),
+        now: time::macros::datetime!(2026-10-29 12:01:00 UTC),
     }
 }
 
@@ -291,7 +290,10 @@ async fn bluesky_logs_in_then_writes_a_record_with_facets_under_a_fixed_key() {
     assert_eq!(rec["repo"], "did:plc:abc");
     assert_eq!(
         rec["rkey"],
-        content_hub_core::platform::bluesky::rkey(c.first_attempt_at.timestamp_micros() as u64, KEY.as_bytes())
+        content_hub_core::platform::bluesky::rkey(
+            (c.first_attempt_at.unix_timestamp_nanos() / 1_000) as u64,
+            KEY.as_bytes()
+        )
     );
     let start = rec["record"]["facets"][0]["index"]["byteStart"].as_u64().expect("facet") as usize;
     assert_eq!(&c.body[start..], "https://example.org/a");
@@ -361,7 +363,7 @@ async fn mastodon_sends_the_idempotency_key_and_repeats_only_inside_its_window()
     assert_eq!(seen[0].body["visibility"], "unlisted");
     no_secret_in(&r, "MASTODON-TOKEN-VALUE");
 
-    let late = |c: &mut Context<'_>| c.now = c.first_attempt_at + chrono::Duration::minutes(50);
+    let late = |c: &mut Context<'_>| c.now = c.first_attempt_at + time::Duration::minutes(50);
     for (script, inside, outside) in [(ok(503, ""), "retry", "unknown"), (slow(), "retry", "unknown")] {
         let s = script.clone();
         let (base, _) = mock(move |_| s.clone()).await;

@@ -29,7 +29,6 @@ pub mod watch;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::Utc;
 use content_hub_core::delivery::{self, Decision, Ledger, RetryPolicy};
 use content_hub_core::ident::is_secret_ref;
 use content_hub_core::instance_state::{Actor, check};
@@ -40,6 +39,7 @@ use content_hub_store::repo::delivery::{Claim, Finish};
 use content_hub_store::repo::{audit, delivery as q, settings, spend, targets};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 /// The audit-log actor of the worker's own moves.
 pub const ACTOR: &str = "system:worker";
@@ -230,7 +230,7 @@ impl Worker {
         // The daily post limit is checked per target, in UTC days.
         if q::sent_today(&mut tx, c.target_id).await? >= i64::from(limit) {
             // Past the limit the instance waits until the next UTC midnight.
-            let until = delivery::next_utc_midnight(Utc::now());
+            let until = delivery::next_utc_midnight(OffsetDateTime::now_utc());
             q::defer(
                 &mut tx,
                 c.id,
@@ -246,7 +246,7 @@ impl Worker {
             if kind.needs_secret() { c.target_secret_ref.as_deref().and_then(|n| (self.secrets)(n)) } else { None };
         let crosspost =
             c.target_config.get("crosspost_secret_ref").and_then(Value::as_str).and_then(|n| (self.secrets)(n));
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         // Unless every live rule holds, the send is recorded as a dry run: the redacted request is stored and nothing leaves the process.
         if let Err(why) = live(&self.cfg, c.target_live, c.target_is_sandbox) {
             let ctx = context(&c, self.base(&c), kind, secret.as_deref(), crosspost.as_deref(), now, now);
@@ -266,7 +266,8 @@ impl Worker {
         // Committed before the external call: a crash after this point leaves a `sending` row for the janitor, never a silent double send.
         tx.commit().await?; // `sending` is durable before anything leaves the process.
 
-        let ctx = context(&c, self.base(&c), kind, secret.as_deref(), crosspost.as_deref(), first, Utc::now());
+        let ctx =
+            context(&c, self.base(&c), kind, secret.as_deref(), crosspost.as_deref(), first, OffsetDateTime::now_utc());
         // The only line that talks to a platform.
         let report = content_hub_publish::send(&self.http, &ctx).await;
         // The claim counts this attempt.
@@ -317,7 +318,7 @@ impl Worker {
     ) -> Result<(), WorkerError> {
         let mut tx = self.db.begin().await?;
         // A retry delay becomes a due time.
-        let next = d.retry_in.and_then(|r| chrono::Duration::from_std(r).ok()).map(|r| Utc::now() + r);
+        let next = d.retry_in.and_then(|r| time::Duration::try_from(r).ok()).map(|r| OffsetDateTime::now_utc() + r);
         let outcome = d.outcome.map_or("unknown", |o| o.as_str());
         let f = Finish {
             to: d.to.as_str(),
@@ -371,9 +372,11 @@ impl Worker {
                 .config
                 .pointer("/instance_limits/fetched_at")
                 .and_then(Value::as_str)
-                .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+                .and_then(|s| content_hub_core::ts::parse(s).ok())
                 .is_some_and(|at| {
-                    (Utc::now() - at.with_timezone(&Utc)).to_std().is_ok_and(|age| age < self.cfg.limits_every)
+                    (OffsetDateTime::now_utc() - at)
+                        .try_into()
+                        .is_ok_and(|age: std::time::Duration| age < self.cfg.limits_every)
                 });
             if fresh {
                 continue;
@@ -384,7 +387,7 @@ impl Worker {
                 Ok(l) => {
                     let v = json!({ "max_characters": l.max_characters,
                                     "characters_reserved_per_url": l.characters_reserved_per_url,
-                                    "fetched_at": Utc::now().to_rfc3339() });
+                                    "fetched_at": content_hub_core::ts::format_numeric(&OffsetDateTime::now_utc()) });
                     targets::set_config_key(&mut c, t.id, "instance_limits", &v).await?;
                     n += 1;
                 }
@@ -450,8 +453,8 @@ fn context<'a>(
     kind: Kind,
     secret: Option<&'a str>,
     crosspost: Option<&'a str>,
-    first_attempt_at: chrono::DateTime<Utc>,
-    now: chrono::DateTime<Utc>,
+    first_attempt_at: OffsetDateTime,
+    now: OffsetDateTime,
 ) -> Context<'a> {
     Context {
         kind,

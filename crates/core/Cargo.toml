@@ -24,7 +24,7 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 unicode-segmentation = { workspace = true }
 unicode-normalization = { workspace = true }
-chrono = { workspace = true }
+time = { workspace = true }
 ring = { workspace = true }
 sha2 = { workspace = true }
 blake2 = { workspace = true }
@@ -33,3 +33,4 @@ base64 = { workspace = true }
 # Test-only dependencies.
 [dev-dependencies]
 proptest = { workspace = true }
+time = { workspace = true, features = ["macros"] }

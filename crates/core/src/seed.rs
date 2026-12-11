@@ -3,8 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::{DateTime, Utc};
 use serde::Deserialize;
+use time::OffsetDateTime;
 
 use crate::ident::{is_key, is_platform_code};
 use crate::model::{ItemStatus, ItemType, TaskStatus, TaskType};
@@ -42,10 +42,12 @@ pub struct SeedPhase {
     pub public_description: String,
     /// When the phase starts, if it is dated.
     #[serde(default)]
-    pub window_start: Option<DateTime<Utc>>,
+    #[serde(with = "crate::ts::option")]
+    pub window_start: Option<OffsetDateTime>,
     /// When the phase ends, if it is dated.
     #[serde(default)]
-    pub window_end: Option<DateTime<Utc>>,
+    #[serde(with = "crate::ts::option")]
+    pub window_end: Option<OffsetDateTime>,
     /// Whether people reading the roadmap in a browser see the phase.
     pub visible_human: bool,
     /// Whether the machine-readable feeds carry the phase.
@@ -81,13 +83,16 @@ pub struct SeedItem {
     pub status: ItemStatus,
     /// When the item is planned to start.
     #[serde(default)]
-    pub planned_at: Option<DateTime<Utc>>,
+    #[serde(with = "crate::ts::option")]
+    pub planned_at: Option<OffsetDateTime>,
     /// When the item is due.
     #[serde(default)]
-    pub due_at: Option<DateTime<Utc>>,
+    #[serde(with = "crate::ts::option")]
+    pub due_at: Option<OffsetDateTime>,
     /// The due date the public roadmap shows (it may be later than the internal one).
     #[serde(default)]
-    pub public_due_at: Option<DateTime<Utc>>,
+    #[serde(with = "crate::ts::option")]
+    pub public_due_at: Option<OffsetDateTime>,
 }
 
 /// One operator task.
@@ -116,7 +121,8 @@ pub struct SeedTask {
     pub status: TaskStatus,
     /// When the task is scheduled.
     #[serde(default)]
-    pub scheduled_at: Option<DateTime<Utc>>,
+    #[serde(with = "crate::ts::option")]
+    pub scheduled_at: Option<OffsetDateTime>,
     /// How many days pass between reviews of a recurring task.
     #[serde(default)]
     pub review_interval_days: Option<i32>,

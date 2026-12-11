@@ -19,7 +19,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Days, TimeZone, Utc};
+use time::{OffsetDateTime, Time, UtcOffset};
 
 use crate::model::{DeliveryOutcome, InstanceStatus};
 
@@ -208,9 +208,11 @@ pub fn stopped(reason: &str) -> Decision {
 }
 
 /// The next midnight (UTC) after `now`: when a target's daily post limit resets.
-pub fn next_utc_midnight(now: DateTime<Utc>) -> DateTime<Utc> {
-    let tomorrow = now.date_naive().checked_add_days(Days::new(1)).unwrap_or(now.date_naive());
-    Utc.from_utc_datetime(&tomorrow.and_time(chrono::NaiveTime::MIN))
+pub fn next_utc_midnight(now: OffsetDateTime) -> OffsetDateTime {
+    // Midnight at the start of the next UTC day; the last representable day stays where it is.
+    let day = now.to_offset(UtcOffset::UTC).date();
+    let tomorrow = day.next_day().unwrap_or(day);
+    tomorrow.with_time(Time::MIDNIGHT).assume_utc()
 }
 
 /// Unit tests for this module.
@@ -321,7 +323,7 @@ mod tests {
     /// The daily limit resets at midnight utc.
     #[test]
     fn the_daily_limit_resets_at_midnight_utc() {
-        let now = Utc.with_ymd_and_hms(2026, 10, 31, 23, 59, 59).single().expect("t");
-        assert_eq!(next_utc_midnight(now), Utc.with_ymd_and_hms(2026, 11, 1, 0, 0, 0).single().expect("t"));
+        let now = time::macros::datetime!(2026-10-31 23:59:59 UTC);
+        assert_eq!(next_utc_midnight(now), time::macros::datetime!(2026-11-01 0:00:00 UTC));
     }
 }

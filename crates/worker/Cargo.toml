@@ -27,7 +27,7 @@ tokio = { workspace = true, features = ["rt", "time", "sync", "macros"] }
 sqlx = { workspace = true }
 serde_json = { workspace = true }
 serde = { workspace = true }
-chrono = { workspace = true }
+time = { workspace = true }
 uuid = { workspace = true }
 getrandom = { workspace = true }
 tracing = { workspace = true }
@@ -36,6 +36,7 @@ thiserror = { workspace = true }
 # Test-only dependencies.
 # Test-only: the database harness, the API crate's test signing key, and tower to call routers directly.
 [dev-dependencies]
+time = { workspace = true, features = ["macros"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
 content-hub-store = { workspace = true, features = ["testing"] }
 content-hub-api = { workspace = true, features = ["testing"] }

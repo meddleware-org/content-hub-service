@@ -39,4 +39,4 @@ serde_json = { workspace = true }
 serde-saphyr = { workspace = true }
 getrandom = { workspace = true }
 base64 = { workspace = true }
-chrono = { workspace = true }
+time = { workspace = true }

@@ -10,7 +10,6 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
 use content_hub_api::public::build_roadmap;
 use content_hub_core::snapshot::{SCHEMA, Signer, SnapshotError, canonical, sha256_hex};
 use content_hub_publish::blob::{BlobError, BlobStore};
@@ -19,6 +18,7 @@ use content_hub_store::repo::{audit, snapshots};
 use serde::Serialize;
 use serde_json::json;
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 /// The audit-log actor of an export.
 pub const EXPORT_ACTOR: &str = "system:snapshot";
@@ -57,9 +57,9 @@ impl ExportConfig {
 
     /// When storage bought now ends, conservatively: storage runs to the start of the end epoch, which is at least
     /// `epochs − 1` whole epochs away.
-    pub fn estimated_expiry(&self, now: DateTime<Utc>) -> DateTime<Utc> {
+    pub fn estimated_expiry(&self, now: OffsetDateTime) -> OffsetDateTime {
         let epochs = i64::from(self.epochs.saturating_sub(1));
-        now + chrono::Duration::from_std(self.epoch_len).unwrap_or_default() * i32::try_from(epochs).unwrap_or(0)
+        now + time::Duration::try_from(self.epoch_len).unwrap_or_default() * i32::try_from(epochs).unwrap_or(0)
     }
 }
 
@@ -73,7 +73,8 @@ pub enum Outcome {
         /// The SHA-256 of the unchanged document.
         sha256: String,
         /// When its storage is estimated to run out.
-        expires_at: Option<DateTime<Utc>>,
+        #[serde(with = "content_hub_core::ts::option")]
+        expires_at: Option<OffsetDateTime>,
     },
     /// The content changed, but the last snapshot is younger than the minimum interval.
     /// The content changed but the last snapshot is too recent.
@@ -81,7 +82,8 @@ pub enum Outcome {
         /// The SHA-256 of the new document.
         sha256: String,
         /// The earliest time a new snapshot may be taken.
-        next_after: DateTime<Utc>,
+        #[serde(with = "content_hub_core::ts")]
+        next_after: OffsetDateTime,
     },
     /// Another export is running.
     Busy,
@@ -103,7 +105,8 @@ pub enum Outcome {
         /// The Walrus blob id.
         blob_id: String,
         /// When the storage is estimated to run out.
-        expires_at: DateTime<Utc>,
+        #[serde(with = "content_hub_core::ts")]
+        expires_at: OffsetDateTime,
         /// Whether this renewed the storage of an unchanged document.
         renewed: bool,
     },
@@ -150,7 +153,7 @@ pub async fn export<S: BlobStore>(
     signer: &Signer,
     store: Option<&S>,
     cfg: &ExportConfig,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> Result<Outcome, ExportError> {
     let mut conn = db.acquire().await?;
     if !snapshots::try_lock(&mut conn).await? {
@@ -168,7 +171,7 @@ async fn export_locked<S: BlobStore>(
     signer: &Signer,
     store: Option<&S>,
     cfg: &ExportConfig,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> Result<Outcome, ExportError> {
     let doc = build_document(conn).await?;
     let bytes = canonical(&doc)?;
@@ -179,14 +182,16 @@ async fn export_locked<S: BlobStore>(
     if let Some(last) = &latest {
         if last.sha256 == sha256 {
             let healthy = last.blob_id.is_some()
-                && last.expires_at.is_some_and(|e| (e - now).to_std().is_ok_and(|left| left > cfg.renew_margin));
+                && last
+                    .expires_at
+                    .is_some_and(|e| std::time::Duration::try_from(e - now).is_ok_and(|left| left > cfg.renew_margin));
             // Nothing to do: the same bytes, stored for long enough (or no store to renew with).
             if healthy || store.is_none() {
                 return Ok(Outcome::Unchanged { sha256, expires_at: last.expires_at });
             }
             renewed = true;
         } else {
-            let next_after = last.generated_at + chrono::Duration::from_std(cfg.min_interval).unwrap_or_default();
+            let next_after = last.generated_at + time::Duration::try_from(cfg.min_interval).unwrap_or_default();
             if now < next_after {
                 return Ok(Outcome::TooSoon { sha256, next_after });
             }
@@ -227,7 +232,7 @@ async fn export_locked<S: BlobStore>(
         None,
         Some(
             json!({ "network": row.network, "sha256": row.sha256, "signer": row.signer_address, "blob_id": row.blob_id,
-                      "expires_at": row.expires_at }),
+                      "expires_at": row.expires_at.as_ref().map(content_hub_core::ts::format) }),
         ),
     )
     .await?;

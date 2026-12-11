@@ -87,8 +87,10 @@ fn cfg() -> ExportConfig {
 }
 
 /// A time in November 2026.
-fn at(day: u32, hour: u32) -> DateTime<Utc> {
-    chrono::TimeZone::with_ymd_and_hms(&Utc, 2026, 11, day, hour, 0, 0).single().expect("time")
+fn at(day: u32, hour: u32) -> OffsetDateTime {
+    time::macros::datetime!(2026-11-01 0:00 UTC)
+        + time::Duration::days(i64::from(day) - 1)
+        + time::Duration::hours(i64::from(hour))
 }
 
 /// How many snapshots are recorded.
@@ -107,7 +109,7 @@ async fn the_first_export_signs_stores_and_records_the_exact_bytes() {
     let Outcome::Stored { sha256, signer: who, blob_id, expires_at, renewed } = out else { panic!("{out:?}") };
     assert!(!renewed);
     assert_eq!(who, s.address());
-    assert_eq!(expires_at, at(1, 12) + chrono::Duration::days(29), "30 testnet epochs of one day, minus one epoch");
+    assert_eq!(expires_at, at(1, 12) + time::Duration::days(29), "30 testnet epochs of one day, minus one epoch");
 
     // The blob that went to Walrus is the canonical document, and the recorded hash and signature are over exactly it.
     let puts = store.puts.lock().expect("puts").clone();
@@ -183,7 +185,7 @@ async fn an_unchanged_snapshot_is_stored_again_before_its_storage_ends() {
     export(&e.pool, &signer(), Some(&store), &cfg(), at(1, 12)).await.expect("1");
     // 25 days later the estimate (day 30) is within the 7-day margin: renew the same row.
     let renewed =
-        export(&e.pool, &signer(), Some(&store), &cfg(), at(1, 12) + chrono::Duration::days(25)).await.expect("renew");
+        export(&e.pool, &signer(), Some(&store), &cfg(), at(1, 12) + time::Duration::days(25)).await.expect("renew");
     assert!(matches!(renewed, Outcome::Stored { renewed: true, .. }), "{renewed:?}");
     assert_eq!((store.count(), rows(&e.pool).await), (2, 1), "the same row, new storage");
     let actions: Vec<String> =
@@ -245,6 +247,6 @@ fn defaults_per_network() {
     assert_eq!((t.epochs, t.epoch_len.as_secs()), (30, 86_400));
     let m = ExportConfig::for_network("mainnet").expect("m");
     assert_eq!((m.epochs, m.epoch_len.as_secs()), (2, 14 * 86_400));
-    assert_eq!(m.estimated_expiry(at(1, 0)), at(1, 0) + chrono::Duration::days(14));
+    assert_eq!(m.estimated_expiry(at(1, 0)), at(1, 0) + time::Duration::days(14));
     assert!(ExportConfig::for_network("devnet").is_err());
 }

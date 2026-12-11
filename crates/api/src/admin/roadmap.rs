@@ -3,7 +3,6 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
-use chrono::{DateTime, Utc};
 use content_hub_core::model::{ItemStatus, ItemType};
 use content_hub_store::repo::items::{Item, ItemFields, ItemFilter};
 use content_hub_store::repo::phases::{Phase, PhaseFields};
@@ -11,6 +10,7 @@ use content_hub_store::repo::posts::{Post, PostFilter};
 use content_hub_store::repo::tasks::{Task, TaskFilter};
 use content_hub_store::repo::{Page, PageRequest, audit, items, phases, posts, tasks};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 
 use super::{AdminState, found, json, key, parse_enum, text};
 use crate::auth::Identity;
@@ -39,10 +39,12 @@ pub struct NewPhase {
     pub public_description: String,
     /// When the phase starts.
     #[serde(default)]
-    pub window_start: Option<DateTime<Utc>>,
+    #[serde(with = "content_hub_core::ts::option")]
+    pub window_start: Option<OffsetDateTime>,
     /// When the phase ends.
     #[serde(default)]
-    pub window_end: Option<DateTime<Utc>>,
+    #[serde(with = "content_hub_core::ts::option")]
+    pub window_end: Option<OffsetDateTime>,
     /// Whether people reading in a browser see it.
     #[serde(default)]
     pub visible_human: bool,
@@ -68,11 +70,11 @@ pub struct PhasePatch {
     /// A new public description.
     pub public_description: Option<String>,
     /// A new start; `null` clears it.
-    #[serde(default, deserialize_with = "nullable")]
-    pub window_start: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "content_hub_core::ts::nullable")]
+    pub window_start: Option<Option<OffsetDateTime>>,
     /// A new end; `null` clears it.
-    #[serde(default, deserialize_with = "nullable")]
-    pub window_end: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "content_hub_core::ts::nullable")]
+    pub window_end: Option<Option<OffsetDateTime>>,
     /// Change who sees it in a browser.
     pub visible_human: Option<bool>,
     /// Change whether bot feeds carry it.
@@ -216,13 +218,16 @@ pub struct NewItem {
     pub status: Option<String>,
     /// When it is planned to start.
     #[serde(default)]
-    pub planned_at: Option<DateTime<Utc>>,
+    #[serde(with = "content_hub_core::ts::option")]
+    pub planned_at: Option<OffsetDateTime>,
     /// When it is due.
     #[serde(default)]
-    pub due_at: Option<DateTime<Utc>>,
+    #[serde(with = "content_hub_core::ts::option")]
+    pub due_at: Option<OffsetDateTime>,
     /// The date the public sees.
     #[serde(default)]
-    pub public_due_at: Option<DateTime<Utc>>,
+    #[serde(with = "content_hub_core::ts::option")]
+    pub public_due_at: Option<OffsetDateTime>,
 }
 
 /// The body of `PATCH /api/v1/items/{id}`; a field that is left out is unchanged.
@@ -252,14 +257,14 @@ pub struct ItemPatch {
     /// A new status.
     pub status: Option<String>,
     /// A new planned date; `null` clears it.
-    #[serde(default, deserialize_with = "nullable")]
-    pub planned_at: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "content_hub_core::ts::nullable")]
+    pub planned_at: Option<Option<OffsetDateTime>>,
     /// A new due date; `null` clears it.
-    #[serde(default, deserialize_with = "nullable")]
-    pub due_at: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "content_hub_core::ts::nullable")]
+    pub due_at: Option<Option<OffsetDateTime>>,
     /// A new public date; `null` clears it.
-    #[serde(default, deserialize_with = "nullable")]
-    pub public_due_at: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "content_hub_core::ts::nullable")]
+    pub public_due_at: Option<Option<OffsetDateTime>>,
 }
 
 /// The query of `GET /api/v1/items`.

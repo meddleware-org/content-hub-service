@@ -8,7 +8,7 @@ members = ["crates/core", "crates/store", "crates/publish", "crates/api", "crate
 
 # Fields every crate inherits, so a release changes one version in one place.
 [workspace.package]
-version = "0.0.12"
+version = "0.0.13"
 edition = "2024"
 # The dependency graph's floor (sqlx 0.9 needs 1.94; checked in CI by the `msrv` job).
 rust-version = "1.94"
@@ -39,7 +39,7 @@ sqlx = { version = "=0.9.1", default-features = false, features = [
   "macros",
   "migrate",
   "json",
-  "chrono",
+  "time",
   "uuid",
 ] }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "tower-log"] }
@@ -52,7 +52,7 @@ thiserror = "=2.0.21"
 tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "json", "env-filter", "ansi"] }
 url = "=2.5.9"
-chrono = { version = "=0.4.45", default-features = false, features = ["std", "clock", "serde"] }
+time = { version = "=0.3.55", default-features = false, features = ["std", "parsing"] }
 uuid = { version = "=1.29.3", default-features = false, features = ["std", "v4", "serde"] }
 getrandom = "=0.4.3"
 unicode-segmentation = "=1.13.3"
@@ -63,7 +63,7 @@ blake2 = "=0.11.0"
 ring = "=0.17.14"
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "json", "http2"] }
-utoipa = { version = "=6.0.0", features = ["chrono", "uuid"] }
+utoipa = { version = "=6.0.0", features = ["time", "uuid"] }
 serde-saphyr = "=2.2.0"
 proptest = "=1.12.0"
 tower-http = { version = "=0.7.1", default-features = false, features = ["timeout", "limit"] }

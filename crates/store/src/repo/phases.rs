@@ -1,8 +1,8 @@
 //! Roadmap phases.
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::Result;
@@ -27,17 +27,21 @@ pub struct Phase {
     /// The description the public views show.
     pub public_description: String,
     /// When the phase starts, if dated.
-    pub window_start: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub window_start: Option<OffsetDateTime>,
     /// When the phase ends, if dated.
-    pub window_end: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub window_end: Option<OffsetDateTime>,
     /// Whether people reading in a browser see it.
     pub visible_human: bool,
     /// Whether the feeds for bots carry it.
     pub visible_bot: bool,
     /// When it was created.
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub created_at: OffsetDateTime,
     /// When it last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// The writable fields (create, or the full new state of an update).
@@ -56,9 +60,9 @@ pub struct PhaseFields {
     /// The description the public views show.
     pub public_description: String,
     /// When the phase starts.
-    pub window_start: Option<DateTime<Utc>>,
+    pub window_start: Option<OffsetDateTime>,
     /// When the phase ends.
-    pub window_end: Option<DateTime<Utc>>,
+    pub window_end: Option<OffsetDateTime>,
     /// Whether people reading in a browser see it.
     pub visible_human: bool,
     /// Whether the feeds for bots carry it.

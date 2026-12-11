@@ -3,9 +3,9 @@
 //! Usage counts reservations and settlements and subtracts releases: the publishing worker settles the actual
 //! cost and releases the reservation it replaces (ARCHITECTURE.md §2 "Cost caps").
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use crate::Result;
 
@@ -27,7 +27,8 @@ pub struct SpendCap {
     /// The subject of the person who last changed it.
     pub updated_by: String,
     /// When it was last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// What one platform has used this month.

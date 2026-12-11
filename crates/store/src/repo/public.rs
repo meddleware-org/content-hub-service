@@ -1,9 +1,9 @@
 //! The public process's reads. They touch only the `public.public_v1_*` views (the read-only role can read nothing
 //! else), so every type here is public by construction.
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::Result;
@@ -27,9 +27,11 @@ pub struct PublicPhase {
     /// The public description.
     pub description: String,
     /// When the phase starts, if dated.
-    pub window_start: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub window_start: Option<OffsetDateTime>,
     /// When the phase ends, if dated.
-    pub window_end: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub window_end: Option<OffsetDateTime>,
     /// The phase's visible items.
     pub items: Vec<PublicItem>,
 }
@@ -46,12 +48,14 @@ pub struct PublicItem {
     /// Where it stands.
     pub status: String,
     /// Only when the operator chose to publish a date (e.g. a launch time).
-    pub due_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub due_at: Option<OffsetDateTime>,
     /// The public id of the phase it belongs to (not part of the JSON).
     #[serde(skip)]
     pub phase_id: Uuid,
     /// When it last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// A post published to an owned feed.
@@ -64,9 +68,11 @@ pub struct FeedEntry {
     /// The body, in the canonical Markdown subset.
     pub body_markdown: String,
     /// When it was published.
-    pub published_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub published_at: OffsetDateTime,
     /// When it last changed.
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// The roadmap for one audience: phases in order, each with its items (oldest first).
@@ -125,7 +131,8 @@ pub struct PublicSnapshot {
     /// The network.
     pub network: String,
     /// When the snapshot was generated.
-    pub generated_at: DateTime<Utc>,
+    #[serde(with = "content_hub_core::ts")]
+    pub generated_at: OffsetDateTime,
     /// The version of the document's format.
     pub schema_version: i32,
     /// The SHA-256 of the document.
@@ -143,7 +150,8 @@ pub struct PublicSnapshot {
     /// How many Walrus epochs it was stored for.
     pub epochs: Option<i32>,
     /// When the storage is estimated to run out.
-    pub expires_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "content_hub_core::ts::option")]
+    pub expires_at: Option<OffsetDateTime>,
 }
 
 /// The most recent snapshot, of one network or (none given) of any.

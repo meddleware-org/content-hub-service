@@ -245,7 +245,7 @@ fn param(url: &str, name: &str) -> String {
 
 /// The claims of a good ID token for the pending sign-in.
 fn id_claims(e: &Env, nonce: &str, sub: &str, sid: &str) -> Value {
-    let now = chrono::Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     json!({"iss": e.fake.issuer(), "aud": CLIENT.0, "azp": CLIENT.0, "sub": sub, "sid": sid, "nonce": nonce, "acr": "phr",
            "preferred_username": "meddler", "iat": now, "exp": now + 300, "auth_time": now})
 }
@@ -316,7 +316,7 @@ async fn session_count(e: &Env) -> i64 {
 
 /// A good Cloudflare Access token for the old path.
 fn access_token(sub: &str) -> String {
-    let now = chrono::Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     crate::auth::jwt::testing::sign(
         &json!({"alg": "RS256", "kid": "k1"}),
         &json!({"iss": "https://team.cloudflareaccess.com", "aud": ["aud-tag"], "sub": sub, "email": "op@example.org", "exp": now + 600}),
@@ -416,7 +416,7 @@ async fn the_callback_refuses_unbound_reused_and_unvouched_responses() {
 #[tokio::test]
 async fn a_bad_id_token_makes_no_session() {
     let Some(e) = env(AdminAuth::Oidc).await else { return };
-    let now = chrono::Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     /// A change to a good ID token's claims.
     type Edit = Box<dyn Fn(&mut Value)>;
     let cases: Vec<(&str, Edit)> = vec![
@@ -571,7 +571,7 @@ async fn back_channel_logout_ends_the_named_session_once() {
         let r = callback(&e, &good_query(&e, &p), Some(&p.binding)).await;
         cookie(&r, "__Host-hub-admin").expect("second session")
     };
-    let now = chrono::Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     let logout_token = |jti: &str, sid: &str, aud: &str, typ: &str, signer: &Signer| {
         signer.sign_with_typ(
             &json!({"iss": e.fake.issuer(), "aud": aud, "iat": now, "exp": now + 120, "jti": jti, "sid": sid,

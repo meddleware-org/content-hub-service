@@ -129,7 +129,7 @@ fn origin_of(url: &str) -> Option<String> {
 
 /// The current time, Unix seconds.
 fn now() -> i64 {
-    chrono::Utc::now().timestamp()
+    time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
 /// The 503 for anything the provider or the policy decision point failed to supply.

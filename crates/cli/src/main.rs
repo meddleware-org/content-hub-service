@@ -649,9 +649,10 @@ async fn export_snapshot() -> Result<(), CliError> {
         }
     };
     // The export decides for itself whether anything needs doing (unchanged, too soon, already running).
-    let outcome = content_hub_worker::snapshot::export(&db, &signer, store.as_ref(), &cfg, chrono::Utc::now())
-        .await
-        .map_err(|e| CliError::Setting(format!("export failed: {e}")))?;
+    let outcome =
+        content_hub_worker::snapshot::export(&db, &signer, store.as_ref(), &cfg, time::OffsetDateTime::now_utc())
+            .await
+            .map_err(|e| CliError::Setting(format!("export failed: {e}")))?;
     println!("{}", serde_json::to_string(&outcome).unwrap_or_default());
     Ok(())
 }
