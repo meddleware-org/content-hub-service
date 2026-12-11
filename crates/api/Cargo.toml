@@ -48,6 +48,8 @@ testing = ["content-hub-store/testing"]
 
 # Test-only: the store's database harness, and a multi-threaded runtime for the async tests.
 [dev-dependencies]
+# Parses the Atom feed in the tests (RFC 4287 structure, well-formed XML).
+roxmltree = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 content-hub-store = { workspace = true, features = ["testing"] }
 # The throw-away signer, for the sign-in tests against a fake provider.

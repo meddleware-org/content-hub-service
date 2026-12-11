@@ -8,7 +8,7 @@ members = ["crates/core", "crates/store", "crates/publish", "crates/api", "crate
 
 # Fields every crate inherits, so a release changes one version in one place.
 [workspace.package]
-version = "0.0.14"
+version = "0.0.15"
 edition = "2024"
 # The dependency graph's floor (sqlx 0.9 needs 1.94; checked in CI by the `msrv` job).
 rust-version = "1.94"
@@ -66,6 +66,8 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-n
 utoipa = { version = "=6.0.0", features = ["time", "uuid"] }
 serde-saphyr = "=2.2.0"
 proptest = "=1.12.0"
+# Reads the Atom feed back in a test, so the output is proved well formed and checked against RFC 4287, not only matched as text.
+roxmltree = "=0.21.2"
 tower-http = { version = "=0.7.1", default-features = false, features = ["timeout", "limit"] }
 
 # Lints every crate inherits through `[lints] workspace = true`.

@@ -306,7 +306,7 @@ checksum = "a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c"
 
 [[package]]
 name = "content-hub"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -328,7 +328,7 @@ dependencies = [
 
 [[package]]
 name = "content-hub-api"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -337,6 +337,7 @@ dependencies = [
  "meddleware-identity",
  "reqwest",
  "ring",
+ "roxmltree",
  "rustls",
  "serde",
  "serde_json",
@@ -355,7 +356,7 @@ dependencies = [
 
 [[package]]
 name = "content-hub-core"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "base64 0.23.1",
  "blake2",
@@ -372,7 +373,7 @@ dependencies = [
 
 [[package]]
 name = "content-hub-publish"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -392,7 +393,7 @@ dependencies = [
 
 [[package]]
 name = "content-hub-store"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "base64 0.23.1",
  "content-hub-core",
@@ -410,7 +411,7 @@ dependencies = [
 
 [[package]]
 name = "content-hub-worker"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "axum",
  "content-hub-api",
@@ -1553,6 +1554,15 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "roxmltree"
+version = "0.21.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

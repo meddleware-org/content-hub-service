@@ -212,6 +212,8 @@ fn xml(s: &str) -> String {
             // Characters XML 1.0 forbids are dropped.
             // Control characters that XML forbids would make the feed invalid, so they are dropped.
             c if (c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r') => {}
+            // The two non-characters at the end of the basic plane are not allowed in XML 1.0 either (the production `Char`).
+            '\u{FFFE}' | '\u{FFFF}' => {}
             c => o.push(c),
         }
     }
@@ -426,6 +428,71 @@ mod tests {
         // No entries: the feed is still valid (an `updated` is required).
         // The epoch is a fixed, valid RFC 3339 time, so the output does not change from one request to the next.
         assert!(atom(&PublicConfig::default(), &[]).contains("<updated>1970-01-01T00:00:00Z</updated>"));
+    }
+
+    /// The Atom output is well-formed XML and meets RFC 4287's structural rules, whatever the text holds (markup, entities, a CDATA end, controls, non-ASCII).
+    #[test]
+    fn atom_parses_as_xml_and_meets_rfc_4287() {
+        use content_hub_core::ts;
+        // An entry whose text tries to break out of its element and carries characters XML 1.0 forbids or treats specially.
+        let mut hostile = entry();
+        hostile.title = "T <b>&amp;</b> ]]> \"q\" 'a' \u{1}\u{8} é 世界 \u{1F600}".into();
+        hostile.body_markdown = "<![CDATA[x]]> & <script>alert(1)</script> \u{0}\u{B}\u{FFFE} ok".into();
+        let later = FeedEntry {
+            id: uuid::Uuid::from_u128(1),
+            updated_at: OffsetDateTime::from_unix_timestamp(1_800_000_500).expect("time"),
+            ..entry()
+        };
+        for entries in [vec![entry()], vec![hostile, later], vec![]] {
+            let xml = atom(&PublicConfig::default(), &entries);
+            // The RSS rendering of the same entries is well-formed XML too (both share the escaping).
+            roxmltree::Document::parse(&rss(&PublicConfig::default(), &entries))
+                .expect("the RSS feed is well-formed XML");
+            let doc = roxmltree::Document::parse(&xml).expect("the feed is well-formed XML");
+            let ns = "http://www.w3.org/2005/Atom";
+            let root = doc.root_element();
+            assert_eq!((root.tag_name().name(), root.tag_name().namespace()), ("feed", Some(ns)));
+            // RFC 4287 4.1.1: a feed has an id, a title and an updated, each once, and an author when its entries have none.
+            let child = |n: &roxmltree::Node, name: &str| {
+                n.children()
+                    .filter(|c| c.is_element() && c.tag_name().name() == name && c.tag_name().namespace() == Some(ns))
+                    .count()
+            };
+            for name in ["id", "title", "updated", "author"] {
+                assert_eq!(child(&root, name), 1, "feed {name}");
+            }
+            let text = |n: &roxmltree::Node, name: &str| {
+                n.children()
+                    .find(|c| c.is_element() && c.tag_name().name() == name)
+                    .and_then(|c| c.text())
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            // The feed's id is an absolute IRI, its self link is that address, and its updated is an RFC 3339 time.
+            let id = text(&root, "id");
+            assert!(id.starts_with("http"), "{id}");
+            let selflink = root
+                .children()
+                .find(|c| c.tag_name().name() == "link" && c.attribute("rel") == Some("self"))
+                .expect("self link");
+            assert_eq!(selflink.attribute("href"), Some(id.as_str()));
+            assert_eq!(selflink.attribute("type"), Some("application/atom+xml"));
+            let feed_updated = ts::parse(&text(&root, "updated")).expect("updated is RFC 3339");
+            // 4.1.2: an entry has an id, a title and an updated; the feed's updated is the newest of them (the epoch when there are none).
+            let mut newest = None;
+            let mut seen = 0;
+            for e in root.children().filter(|c| c.is_element() && c.tag_name().name() == "entry") {
+                seen += 1;
+                for name in ["id", "title", "updated", "content"] {
+                    assert_eq!(child(&e, name), 1, "entry {name}");
+                }
+                assert!(text(&e, "id").starts_with("urn:uuid:"));
+                let u = ts::parse(&text(&e, "updated")).expect("entry updated is RFC 3339");
+                newest = newest.max(Some(u));
+            }
+            assert_eq!(seen, entries.len());
+            assert_eq!(feed_updated, newest.unwrap_or(OffsetDateTime::UNIX_EPOCH));
+        }
     }
 
     /// Json feed is version 1 1.
