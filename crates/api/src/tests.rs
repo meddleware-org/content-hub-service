@@ -139,3 +139,20 @@ async fn unknown_paths_get_a_json_404() {
     let v: serde_json::Value = serde_json::from_slice(&body).expect("json");
     assert_eq!(v["error"], "not_found");
 }
+
+/// An error is an RFC 9457 problem document: its own media type, the standard members, and the older `error` and `message` kept.
+#[tokio::test]
+async fn an_error_is_a_problem_document() {
+    let req = Request::builder().uri("/api/v2/anything").body(Body::empty()).expect("request");
+    let res = public_router().oneshot(req).await.expect("infallible");
+    assert_eq!(res.headers().get("content-type").and_then(|v| v.to_str().ok()), Some("application/problem+json"));
+    let body = axum::body::to_bytes(res.into_body(), 4096).await.expect("body");
+    let v: serde_json::Value = serde_json::from_slice(&body).expect("json");
+    // RFC 9457 section 4.2.1: `about:blank` with the status phrase as the title.
+    assert_eq!(v["type"], "about:blank");
+    assert_eq!(v["title"], "Not Found");
+    assert_eq!(v["status"], 404);
+    assert_eq!(v["detail"], v["message"]);
+    // The members written before the problem form.
+    assert_eq!(v["error"], "not_found");
+}

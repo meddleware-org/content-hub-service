@@ -220,7 +220,7 @@ fn operation(r: &Route) -> utoipa::openapi::path::Operation {
     // Every route can answer with the error body.
     let error = ResponseBuilder::new()
         .description("Error")
-        .content("application/json", json_content(Ref::from_schema_name("ErrorBody")))
+        .content("application/problem+json", json_content(Ref::from_schema_name("ErrorBody")))
         .build();
     let mut op = OperationBuilder::new().summary(Some(r.purpose)).response(status, ok).response("default", error);
     // Each `{name}` segment of the path is an integer path parameter.

@@ -1,5 +1,9 @@
 //! The API's error model: a status, a stable machine-readable code and a human message. Database errors are mapped
 //! by SQLSTATE; nothing internal (SQL, connection strings, stack traces) reaches a response.
+//!
+//! Every error answers as RFC 9457 `application/problem+json`: `type` (`about:blank`, so the HTTP status is the problem's kind), `title` (the
+//! status phrase), `status` and `detail` (the sentence), plus the members this API has always sent, `error` (the stable code) and `message`
+//! (the same sentence), as extension members so the console and every client that reads them keep working (workspace decision D178).
 
 use axum::Json;
 use axum::http::StatusCode;
@@ -7,12 +11,21 @@ use axum::response::{IntoResponse, Response};
 use content_hub_store::StoreError;
 use serde::Serialize;
 
-/// The JSON body of every error answer.
+/// The JSON body of every error answer: an RFC 9457 problem document with this API's two older members kept as extensions.
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct ErrorBody {
-    /// Stable code, e.g. `not_found`, `conflict`, `invalid`, `unauthorized`, `forbidden`.
-    pub error: &'static str,
+    /// The problem type: always `about:blank` (RFC 9457 section 4.2.1), meaning "see the HTTP status".
+    #[serde(rename = "type")]
+    pub kind: &'static str,
+    /// The HTTP status phrase, as RFC 9457 requires for `about:blank`.
+    pub title: &'static str,
+    /// The HTTP status code.
+    pub status: u16,
     /// A sentence for the person; it never repeats a credential or a database message.
+    pub detail: String,
+    /// Extension member, stable code, e.g. `not_found`, `conflict`, `invalid`, `unauthorized`, `forbidden`.
+    pub error: &'static str,
+    /// Extension member, the same sentence as `detail` (kept for clients written before the problem form).
     pub message: String,
 }
 
@@ -62,10 +75,24 @@ impl ApiError {
 }
 
 impl IntoResponse for ApiError {
-    /// Answer with the error's status and a JSON body.
+    /// Answer with the error's status and a problem document.
     fn into_response(self) -> Response {
         let (status, error) = self.parts();
-        (status, Json(ErrorBody { error, message: self.to_string() })).into_response()
+        let sentence = self.to_string();
+        let body = ErrorBody {
+            kind: "about:blank",
+            title: status.canonical_reason().unwrap_or("Error"),
+            status: status.as_u16(),
+            detail: sentence.clone(),
+            error,
+            message: sentence,
+        };
+        let mut response = (status, Json(body)).into_response();
+        // `Json` sets `application/json`; a problem document has its own media type (RFC 9457 section 6.1).
+        response
+            .headers_mut()
+            .insert(axum::http::header::CONTENT_TYPE, axum::http::HeaderValue::from_static("application/problem+json"));
+        response
     }
 }
 

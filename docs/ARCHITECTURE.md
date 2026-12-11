@@ -149,7 +149,7 @@ process is the **confidential client** (a backend for the browser console), so t
 
 - **Admin, `/api/v1`:** JSON; OpenAPI at `/api/v1/openapi.json` (authenticated); cursor pagination (`?cursor=&limit=`,
   opaque cursors, limit ≤ 100); filters per resource (status, type, phase, platform, date ranges). Errors are
-  `{"error": "<code>", "message": "<text>"}`.
+  an RFC 9457 problem document (`application/problem+json`): `{"type": "about:blank", "title": "<status phrase>", "status": <n>, "detail": "<text>"}` plus the members this API sent before, `"error": "<code>"` and `"message": "<text>"`, as extensions.
 - **Public, `/public/v1`:** read-only; dedicated response types built only from the `public.public_v1_*` views (§6);
   `ETag` and `Cache-Control` on every response; no internal field can appear because the process cannot read one.
   - `/roadmap` — phases and items with `visible_human`;
