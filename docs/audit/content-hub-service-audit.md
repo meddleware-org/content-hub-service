@@ -387,8 +387,8 @@ The Rust diff is comment-only (compared with comment lines stripped) apart from 
 | The platforms' own interfaces: Discord webhooks, the Telegram Bot API, Bluesky (AT Protocol `createRecord`), the Mastodon API, the X API v2 | `crates/core/src/platform`, `crates/publish` | the definitions record the date each was checked (`verified_at`); no live send has been made to Discord, Telegram, Bluesky, Mastodon or X |
 | OCI image and distribution specifications, Sigstore keyless signing, SPDX and CycloneDX SBOMs, SLSA provenance from BuildKit | `.github/workflows/docker-publish.yml`, `scripts/check-index.sh`, `check-sbom.sh` | the publish run, the two gate scripts and their tests |
 
-**B.RFC-2 Non-final standards:** none on a request path. `llms.txt` is a community convention, not a standard, and carries nothing the service relies on. **B.RFC-3 Deviations:** the error body is `{ "error", "message" }`, not RFC 9457 problem details; it is the contract of the published client package and changing it would break every consumer, so it is a recorded deviation, not a defect.
-The snapshot's canonical form (sorted keys, no whitespace, integers only; `docs/SNAPSHOT.md`) is this project's own and does not claim RFC 8785 (JCS) conformance.
+**B.RFC-2 Non-final standards:** none on a request path. `llms.txt` is a community convention, not a standard, and carries nothing the service relies on. **B.RFC-3 Deviations:** the error body is an RFC 9457 problem document since 0.0.14 (D178), with the earlier `error` and `message` members kept as extension members, so this is no longer a deviation.
+The snapshot's canonical form (sorted keys, no whitespace, integers only; `docs/SNAPSHOT.md`) is this project's own and does not claim RFC 8785 (JCS) conformance: a **recorded deviation** (maintainer decision 2026-12-12, FU-0274), because the signature and the hash cover the stored bytes, so no verifier re-canonicalises and a change would break every signature for no gain.
 
 #### B.IOP Interoperability, portability and exit
 

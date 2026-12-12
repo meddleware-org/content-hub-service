@@ -22,6 +22,15 @@ descriptions, keys and visibility flags never appear).
 so there is nothing to format differently), at most 1 MiB. Unchanged data gives identical bytes and an identical SHA-256, so
 an unchanged roadmap is never stored twice.
 
+**Relation to RFC 8785 (JSON Canonicalization Scheme), a recorded deviation (2026-12-12, FU-0274).** This form is the
+service's own and does not claim JCS conformance. It agrees with JCS for what the document can contain (no whitespace,
+integers only, no number formatting to differ on) except that keys are ordered by UTF-8 byte order (Unicode code point
+order), where JCS orders by UTF-16 code unit; the two differ only when keys mix characters above U+FFFF with U+E000 to
+U+FFFF, which no snapshot key does. A verifier does not need either form: the signature and the SHA-256 cover **the stored
+bytes**, so a verifier hashes and checks the blob exactly as fetched and never re-canonicalises. Moving to JCS would change
+every signature and the snapshot version for no verifier's benefit, so it is not done; revisit if a verifier must rebuild the
+bytes from parsed data (then add a `schema` version, accepted alongside this one for one release).
+
 ## The signature
 
 A Sui **personal message** signature by the snapshot signer (Ed25519). The signed digest is BLAKE2b-256 over the intent
